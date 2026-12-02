@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 02: Tags, Labels &amp; Activation Lag — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    .res-grid { display: grid; gap: 8px; }
+    .res-btn {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+      padding: 9px 12px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-mono); font-size: 12.5px; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .res-btn.tagged { border-color: var(--savings); background-color: var(--savings-soft); }
+    .res-btn.untagged { border-color: var(--waste); }
+
+    .hcl-box {
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75;
+      background-color: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 13px; margin-bottom: 12px; overflow-x: auto;
+    }
+    .code-token {
+      display: inline-flex; align-items: center; padding: 2px 9px; margin: 2px 0; border-radius: 5px;
+      font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      border: 1px dashed var(--warn); background-color: var(--warn-soft); color: var(--warn); cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .code-token.active-edit { border-style: solid; border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent); }
+    .code-token.fixed { border-style: solid; border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+
+    .token-picker {
+      padding: 12px; border-radius: 8px; border: 1px solid var(--accent);
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .token-picker-head { font-size: 12.5px; font-weight: 650; margin-bottom: 8px; color: var(--accent); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Tags, Labels &amp; Activation Lag</div>
+          <div class="phase-tag">Block 1 · Lab 02 · Inform</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">METADATA</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="disclaimer">Simulated prices are realistic educational baselines (USD), not live provider quotes.</p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-02-tagging-labels-activation-lag';
+      var TOTAL_STEPS = 6;
+      var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+      var ICONS = {
+        tag: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
+        terminal: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { window.localStorage.removeItem(k); } catch (_) {} }
+
+      function loadState() {
+        var def = { lastStep: 1, visitedSteps: [1], completedSteps: {}, predictions: {}, challengePassed: false, hintsUsed: 0, completedAt: null };
+        var raw = safeGet('finops-lab:' + LESSON_ID);
+        if (!raw) return def;
+        try { return Object.assign(def, JSON.parse(raw)); } catch (_) { return def; }
+      }
+
+      var state = loadState();
+      var ui = {
+        step: 1,
+        s1Tags: { rds: false, redis: false, kafka: false },
+        s3Arch: 'flat',
+        s3Visited: { flat: true },
+        chSearch: 'untagged',
+        chOrders: 'typo',
+        chNat: 'untagged',
+        chMl: 'invalid',
+        activeToken: 'search',
+        chRan: false
+      };
+
+      function getInitialStep() {
+        var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
+        if (!isNaN(q) && q >= 1 && q <= TOTAL_STEPS) return q;
+        return (state.lastStep >= 1 && state.lastStep <= TOTAL_STEPS) ? state.lastStep : 1;
+      }
+      function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
+      function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#0B1020' : '#F4F6FA');
+        document.getElementById('themeToggle').innerHTML = (t === 'dark' ? ICONS.sun + ' Light' : ICONS.moon + ' Dark');
+      }
+      var theme = safeGet('finops-lab:theme') || 'dark';
+      applyTheme(theme);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        safeSet('finops-lab:theme', theme);
+        applyTheme(theme);
+      });
+      document.getElementById('brandIcon').innerHTML = ICONS.tag;
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
+        if (h <= 0) return '';
+        var p = {
+          bf: [cx, baseY + ry], br: [cx + rx, baseY], bb: [cx, baseY - ry], bl: [cx - rx, baseY],
+          tf: [cx, baseY + ry - h], tr: [cx + rx, baseY - h], tb: [cx, baseY - ry - h], tl: [cx - rx, baseY - h]
+        };
+        function pts(arr) { return arr.map(function (pt) { return pt[0] + ',' + pt[1]; }).join(' '); }
+        return '<g>' +
+          '<polygon points="' + pts([p.bl, p.bf, p.tf, p.tl]) + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.bf, p.br, p.tr, p.tf]) + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.tb, p.tr, p.tf, p.tl]) + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+        '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = Boolean(state.completedSteps[String(stepNum)]);
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + ICONS.target + ' Step Task</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p>' +
+        '</div>';
+      }
+
+      function goToStep(n) {
+        var next = Math.max(1, Math.min(TOTAL_STEPS, n));
+        ui.step = next; state.lastStep = next;
+        if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
+        saveState();
+        try { window.history.replaceState(null, '', '?step=' + next + window.location.hash); } catch (_) {}
+        render();
+      }
+
+      function renderChrome() {
+        var pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          (function (stepNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'step-pill';
+            if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
+            if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
+            if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
+            btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+            btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
+            btn.addEventListener('click', function () { goToStep(stepNum); });
+            pills.appendChild(btn);
+          })(i);
+        }
+        document.getElementById('prevBtn').disabled = ui.step <= 1;
+        document.getElementById('stepCounter').textContent = 'Step ' + ui.step + ' of ' + TOTAL_STEPS;
+        var nextSlot = document.getElementById('nextSlot');
+        nextSlot.innerHTML = '';
+        if (ui.step < TOTAL_STEPS) {
+          var nb = document.createElement('button');
+          nb.type = 'button'; nb.className = 'btn btn-primary'; nb.textContent = 'Next step';
+          nb.addEventListener('click', function () { goToStep(ui.step + 1); });
+          nextSlot.appendChild(nb);
+        } else {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn btn-primary'; rb.textContent = 'Restart lab';
+          rb.addEventListener('click', function () { goToStep(1); });
+          nextSlot.appendChild(rb);
+        }
+      }
+
+      /* STEP 1: Tagging Black Hole + Visual Observation Check */
+      function renderStep1() {
+        var checkout = 4200 + (ui.s1Tags.rds ? 1100 : 0);
+        var search = 2100 + (ui.s1Tags.redis ? 850 : 0);
+        var data = 2050 + (ui.s1Tags.kafka ? 1700 : 0);
+        var unalloc = 12000 - checkout - search - data;
+        var allTagged = ui.s1Tags.rds && ui.s1Tags.redis && ui.s1Tags.kafka;
+
+        document.getElementById('stageTitle').innerHTML = ICONS.tag + ' Isometric Cost Explorer by team Tag';
+        document.getElementById('stageTag').textContent = unalloc === 0 ? '0% UNALLOCATED' : fmtUSD0.format(unalloc) + ' UNALLOCATED';
+
+        var cols = [
+          { name: 'checkout', val: checkout, cx: 110, top: '#93C5FD', left: '#3B82F6', right: '#1D4ED8', col: 'var(--accent)' },
+          { name: 'search', val: search, cx: 260, top: '#6EE7B7', left: '#10B981', right: '#047857', col: 'var(--savings)' },
+          { name: 'data-platform', val: data, cx: 410, top: '#FCD34D', left: '#F59E0B', right: '#B45309', col: 'var(--warn)' },
+          { name: 'Unallocated', val: unalloc, cx: 560, top: '#FDA4AF', left: 'url(#wasteHatch)', right: '#BE123C', col: 'var(--waste)' }
+        ];
+        var svgCols = '';
+        cols.forEach(function (c) {
+          var h = Math.round((c.val / 6000) * 195);
+          if (h > 0) svgCols += isoBox(c.cx, 255, 36, 16, h, c.top, c.left, c.right, '#0F172A');
+          else svgCols += '<ellipse cx="' + c.cx + '" cy="255" rx="34" ry="12" fill="none" stroke="var(--savings)" stroke-dasharray="4 3"/>';
+          svgCols += '<text x="' + c.cx + '" y="' + Math.max(28, 255 - h - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + c.col + '">' + fmtUSD0.format(c.val) + '</text>';
+          svgCols += '<text x="' + c.cx + '" y="286" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + c.name + '</text>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Allocated Spend</div><div class="kpi-val num savings">' + fmtUSD0.format(12000 - unalloc) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Unallocated Black Hole</div><div class="kpi-val num ' + (unalloc === 0 ? 'savings' : 'waste') + '">' + fmtUSD0.format(unalloc) + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 310" role="img" aria-label="Isometric team cost pillars showing unallocated spend draining as resources get tagged">' +
+              '<defs><pattern id="wasteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/></pattern></defs>' +
+              svgCols +
+            '</svg>' +
+          '</div>';
+
+        var obs1 = state.predictions.step1;
+        var obsOpts = [
+          { id: 'a', text: 'checkout leads at $5,300/mo, followed by data-platform at $3,750/mo and search at $2,950/mo.' },
+          { id: 'b', text: 'data-platform leads at $5,300/mo, followed by checkout at $4,200/mo and search at $2,500/mo.' },
+          { id: 'c', text: 'search leads at $4,950/mo, followed by checkout at $4,200/mo and data-platform at $2,850/mo.' },
+          { id: 'd', text: 'All three teams tie evenly at $4,000/mo once the unallocated pillar drops down to zero dollars.' }
+        ];
+        var obsHtml = '';
+        if (allTagged) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Looking directly at the 4 isometric pillars now that Unallocated is $0, how do the three teams rank?</p>' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs1) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs1.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
+                ? '<strong>Observed accurately!</strong> Tagging Kafka lifted <code>data-platform</code> past <code>search</code> ($3,750 vs $2,950) while <code>checkout</code> leads at $5,300.'
+                : '<strong>Re-check the pillar numbers:</strong> Look at the three remaining isometric heights above <code>checkout</code>, <code>search</code>, and <code>data-platform</code>.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Drain the Unallocated Cost Pillar</h2>' +
+          taskBannerHtml(1, '1) Tag all 3 untagged resources below to drain the red Unallocated pillar to $0, then 2) Answer the visual observation check before clicking Next.') +
+          '<p class="step-copy">Without clean tags/labels, expensive databases and streaming clusters vanish into a central Unallocated bucket—making product teams look artificially cheap.</p>' +
+          '<div class="action-panel"><div class="res-grid" id="tagResBtns">' +
+            '<button type="button" class="res-btn ' + (ui.s1Tags.rds ? 'tagged' : 'untagged') + '" data-k="rds"><span>checkout-rds-primary ($1,100)</span><span>' + (ui.s1Tags.rds ? 'team=checkout ✓' : 'Click to tag') + '</span></button>' +
+            '<button type="button" class="res-btn ' + (ui.s1Tags.redis ? 'tagged' : 'untagged') + '" data-k="redis"><span>search-redis-cache ($850)</span><span>' + (ui.s1Tags.redis ? 'team=search ✓' : 'Click to tag') + '</span></button>' +
+            '<button type="button" class="res-btn ' + (ui.s1Tags.kafka ? 'tagged' : 'untagged') + '" data-k="kafka"><span>data-kafka-brokers ($1,700)</span><span>' + (ui.s1Tags.kafka ? 'team=data-platform ✓' : 'Click to tag') + '</span></button>' +
+          '</div></div>' +
+          obsHtml;
+
+        document.getElementById('tagResBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-k]'); if (!b) return;
+          ui.s1Tags[b.dataset.k] = !ui.s1Tags[b.dataset.k];
+          renderChrome(); renderStep1();
+        });
+        var obsWrap = document.getElementById('obs1Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
+            else saveState();
+            renderChrome(); renderStep1();
+          });
+        }
+      }
+
+      /* STEP 2: Predict Before Reveal #1 — Tag Activation Lag */
+      function renderStep2() {
+        var pred = state.predictions.step2;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' 30-Day Tag Activation Timeline';
+        document.getElementById('stageTag').textContent = revealed ? 'FORWARD-ONLY' : 'PREDICT FIRST';
+
+        var blocks = '';
+        for (var d = 0; d < 10; d++) {
+          var cx = 74 + d * 58;
+          var isPost = d >= 6;
+          if (!revealed) blocks += isoBox(cx, 200, 20, 9, 44, '#334155', '#1E293B', '#0F172A', '#64748B');
+          else if (isPost) blocks += isoBox(cx, 200, 20, 9, 54, '#6EE7B7', '#10B981', '#047857', '#0F172A');
+          else blocks += isoBox(cx, 200, 20, 9, 54, '#FDA4AF', 'url(#lagHatch)', '#BE123C', '#0F172A');
+          blocks += '<text x="' + cx + '" y="226" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">D' + (1 + d * 3) + '</text>';
+        }
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 260" role="img" aria-label="30-day isometric timeline showing Days 1-17 unallocated vs Days 18-30 tagged">' +
+              '<defs><pattern id="lagHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/></pattern></defs>' +
+              '<text x="74" y="54" font-size="12" font-family="var(--font-mono)" font-weight="600" fill="var(--accent)">Day 1: Terraform applies tag</text>' +
+              '<line x1="74" y1="62" x2="74" y2="140" stroke="var(--accent)" stroke-dasharray="4 3"/>' +
+              '<text x="422" y="54" font-size="12" font-family="var(--font-mono)" font-weight="600" fill="var(--warn)">Day 18: Activated in Billing</text>' +
+              '<line x1="422" y1="62" x2="422" y2="140" stroke="var(--warn)" stroke-dasharray="4 3"/>' +
+              blocks +
+              '<text x="340" y="248" font-size="12" text-anchor="middle" fill="' + (revealed ? 'var(--text)' : 'var(--text-muted)') + '">' +
+                (revealed ? 'Days 1–17 remain permanently unallocated in native exports; Days 18–30 show cost_center.' : 'Select your prediction to reveal Days 1–17 vs. Days 18–30') +
+              '</text>' +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'AWS backfills Days 1–17 automatically once the cost allocation tag is activated.' },
+          { id: 'b', text: 'Only Days 18–30 show the tag in reports while Days 1–17 stay unallocated.' },
+          { id: 'c', text: 'The billing export drops Days 1–17 completely and restarts billing on Day 18.' },
+          { id: 'd', text: 'Tags activate immediately on Terraform apply without billing console steps.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">The Tag Activation Lag Trap</h2>' +
+          taskBannerHtml(2, 'Predict what happens to Days 1–17 in AWS Cost Explorer when a tag key is activated mid-month.') +
+          '<p class="step-copy">Your DevOps team applies <code>cost_center = "cc-402"</code> in Terraform on Day 1, but forgets to activate <code>cost_center</code> in AWS Billing Preferences until Day 18.</p>' +
+          '<div class="options-list" id="pred2Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Correct.</strong> Cost Allocation Tag activation is strictly forward-only. Activate standard tag keys on Day 0 before workloads scale.'
+              : '<strong>Forward-only activation.</strong> Applying a tag on Day 1 does nothing in billing until the key is activated—and activation never backfills Days 1–17.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred2Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step2 = { choice: c, correct: c === 'b' };
+          markStepDone(2); renderChrome(); renderStep2();
+        });
+      }
+
+      /* STEP 3: AWS Flat Account vs. GCP Project/Folder Hierarchy + Observation Check */
+      function renderStep3() {
+        var isGcp = ui.s3Arch === 'hierarchy';
+        var visitedBoth = Boolean(ui.s3Visited.flat && ui.s3Visited.hierarchy);
+        var untaggable = isGcp ? 0 : 1450;
+
+        document.getElementById('stageTitle').innerHTML = ICONS.tag + ' Structural Boundary vs. Tags-Only';
+        document.getElementById('stageTag').textContent = isGcp ? 'ORG HIERARCHY ($0 LEAK)' : 'FLAT ACCOUNT ($1,450 LEAK)';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Attributed by Structure</div><div class="kpi-val num savings">' + (isGcp ? '100%' : '0%') + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Untaggable / Orphan Leak</div><div class="kpi-val num ' + (isGcp ? 'savings' : 'waste') + '">' + fmtUSD0.format(untaggable) + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 250" role="img" aria-label="Comparison of flat shared account leaking untaggable fees vs folder project account hierarchy">' +
+              isoBox(150, 200, 46, 20, 88, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+              '<text x="150" y="92" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--accent)">EC2 / GCE ($6,000)</text>' +
+              '<text x="150" y="232" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">Taggable Compute</text>' +
+              isoBox(340, 200, 46, 20, 62, isGcp ? '#6EE7B7' : '#FDA4AF', isGcp ? '#10B981' : '#E11D48', isGcp ? '#047857' : '#BE123C', '#0F172A') +
+              '<text x="340" y="116" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (isGcp ? 'var(--savings)' : 'var(--waste)') + '">' + (isGcp ? 'Project Owned ($1,450)' : 'Untaggable Fees ($1,450)') + '</text>' +
+              '<text x="340" y="232" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">Data Transfer · Support · Snapshots</text>' +
+              isoBox(530, 200, 46, 20, isGcp ? 105 : 22, isGcp ? '#6EE7B7' : '#FCD34D', isGcp ? '#10B981' : '#F59E0B', isGcp ? '#047857' : '#B45309', '#0F172A') +
+              '<text x="530" y="' + (isGcp ? 72 : 158) + '" font-size="12" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (isGcp ? 'var(--savings)' : 'var(--warn)') + '">' + (isGcp ? 'Folder / Account Isolation' : 'Tags Only (Fragile)') + '</text>' +
+              '<text x="530" y="232" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">' + (isGcp ? 'Zero orphan leaks' : 'Egress &amp; KMS fees orphan') + '</text>' +
+            '</svg>' +
+          '</div>';
+
+        var obs3 = state.predictions.step3;
+        var obsOpts = [
+          { id: 'a', text: 'Dedicated projects or accounts catch $1,450 of untaggable egress and snapshot fees automatically.' },
+          { id: 'b', text: 'Flat shared accounts eliminate $1,450 of egress fees because tags inherit onto data transfer.' },
+          { id: 'c', text: 'GCP Projects require manual billing activation for 18 days before folder costs appear.' },
+          { id: 'd', text: 'Support and snapshot fees stay unallocated even inside single-team accounts and projects.' }
+        ];
+        var obsHtml = '';
+        if (visitedBoth) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the middle isometric tower across both modes, why does Org Hierarchy drop Orphan Leak to $0?</p>' +
+            '<div class="options-list" id="obs3Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs3) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs3.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs3 ? '<div class="feedback-box ' + (obs3.correct ? 'ok' : 'err') + '">' +
+              (obs3.correct
+                ? '<strong>Observed accurately!</strong> Every cloud resource—even untaggable internet egress, KMS API calls, or support fees—belongs to an AWS Account or GCP Project/Folder.'
+                : '<strong>Re-check the middle tower:</strong> Toggle both architectures and watch the $1,450 untaggable data-transfer &amp; snapshot block.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Tags/Labels Alone vs. Account &amp; Project Boundaries</h2>' +
+          taskBannerHtml(3, '1) Switch between <strong>Flat Shared Account</strong> and <strong>Account / Project Hierarchy</strong>, then 2) Answer the visual observation check.') +
+          '<p class="step-copy">Many cloud line items (internet egress, cross-AZ transfer, support, some snapshots) cannot carry tags or labels. Structural boundaries (AWS OUs/Accounts, GCP Folders/Projects) close that gap.</p>' +
+          '<div class="action-panel"><div class="seg-group" id="archBtns">' +
+            '<button type="button" class="seg-btn" data-a="flat" aria-pressed="' + (ui.s3Arch === 'flat') + '">Flat Shared Account (Tags Only)</button>' +
+            '<button type="button" class="seg-btn" data-a="hierarchy" aria-pressed="' + (ui.s3Arch === 'hierarchy') + '">Account / GCP Project Hierarchy</button>' +
+          '</div></div>' +
+          obsHtml;
+
+        document.getElementById('archBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-a]'); if (!b) return;
+          ui.s3Arch = b.dataset.a; ui.s3Visited[ui.s3Arch] = true; renderStep3();
+        });
+        var obsWrap = document.getElementById('obs3Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step3 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(3);
+            else saveState();
+            renderChrome(); renderStep3();
+          });
+        }
+      }
+
+      /* STEP 4: Predict Before Reveal #2 — Case Sensitivity & GCP Labels */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Case Sensitivity &amp; GCP Label Schema';
+        document.getElementById('stageTag').textContent = revealed ? 'CASE TRAP REVEALED' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="hcl-box" style="margin-bottom:12px;">' +
+            '<div># AWS EC2 &rarr; tags = { <span style="color:var(--savings)">team</span> = "checkout" }  ($2,000)</div>' +
+            '<div># AWS S3  &rarr; tags = { <span style="color:var(--waste)">Team</span> = "checkout" }  ($900)</div>' +
+            '<div># GCP VM  &rarr; labels = { <span style="color:var(--waste)">team = "Data Platform"</span> }</div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 210" role="img" aria-label="Isometric reveal showing fragmented AWS tag buckets versus GCP label deploy rejection">' +
+              (revealed
+                ? isoBox(170, 170, 42, 18, 92, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+                  '<text x="170" y="52" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--accent)">team=checkout: $2,000</text>' +
+                  isoBox(330, 170, 42, 18, 44, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A') +
+                  '<text x="330" y="98" font-size="12" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">Missing team: $900</text>' +
+                  isoBox(515, 170, 42, 18, 44, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') +
+                  '<text x="515" y="98" font-size="12" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--warn)">GCP 400 Invalid Label</text>'
+                : '<text x="340" y="108" font-size="13.5" text-anchor="middle" fill="var(--text-muted)">Commit to a prediction to see how AWS Cost Explorer &amp; GCP respond</text>') +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'AWS automatically merges team and Team into one combined checkout bucket.' },
+          { id: 'b', text: 'AWS treats team and Team as separate keys, leaving S3 unallocated under team.' },
+          { id: 'c', text: 'GCP accepts uppercase spaces inside labels and auto-normalizes them at billing.' },
+          { id: 'd', text: 'Terraform silently lowercases all AWS tag keys before sending API requests.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">The Case-Sensitivity &amp; Label Schema Trap</h2>' +
+          taskBannerHtml(4, 'Predict how AWS Cost Explorer groups <code>team</code> vs. <code>Team</code> before revealing the isometric split.') +
+          '<p class="step-copy">One module writes <code>team = "checkout"</code> while another writes <code>Team = "checkout"</code>. When FinOps groups Cost Explorer by <code>team</code>, what happens?</p>' +
+          '<div class="options-list" id="pred4Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Sharp eye.</strong> AWS tag keys are strictly case-sensitive (<code>team</code> &ne; <code>Team</code>), and GCP labels reject uppercase/spaces at API validation time.'
+              : '<strong>Tag sprawl catches everyone.</strong> AWS splits <code>team</code> and <code>Team</code> into unrelated buckets, while GCP rejects uppercase/spaces in labels outright.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred4Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step4 = { choice: c, correct: c === 'b' };
+          markStepDone(4); renderChrome(); renderStep4();
+        });
+      }
+
+      /* STEP 5: Hardening Challenge — Clickable Inline HCL Tokens */
+      function evalStep5() {
+        var direct = { checkout: 4200, search: 2100, data: 1250 };
+        var unalloc = 0;
+        var errors = [];
+
+        if (ui.chSearch === 'ok') direct.search += 900;
+        else if (ui.chSearch === 'case') { unalloc += 900; errors.push('search_index uses uppercase "Team" key instead of lowercase "team".'); }
+        else { unalloc += 900; errors.push('search_index ($900) is missing the team tag.'); }
+
+        if (ui.chOrders === 'ok') direct.checkout += 650;
+        else { unalloc += 650; errors.push('orders DynamoDB ($650) does not use lowercase team = "checkout".'); }
+
+        if (ui.chNat === 'ok') direct.checkout += 650;
+        else { unalloc += 650; errors.push('edge NAT gateway ($650) is untagged.'); }
+
+        if (ui.chMl === 'ok') direct.data += 250;
+        else { unalloc += 250; errors.push('ml_worker ($250) fails GCP lowercase/hyphen label syntax.'); }
+
+        var unallocPct = (unalloc / 10000) * 100;
+        var pass = unallocPct === 0 && errors.length === 0;
+        return { direct: direct, unalloc: unalloc, unallocPct: unallocPct, errors: errors, pass: pass };
+      }
+
+      function renderStep5() {
+        var res = evalStep5();
+        document.getElementById('stageTitle').innerHTML = ICONS.terminal + ' Live Multi-Cloud HCL Allocation ($10,000)';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'TARGET 0% UNALLOCATED';
+
+        var cols = [
+          { name: 'checkout', val: res.direct.checkout, cx: 110, top: '#93C5FD', left: '#3B82F6', right: '#1D4ED8', col: 'var(--accent)' },
+          { name: 'search', val: res.direct.search, cx: 260, top: '#6EE7B7', left: '#10B981', right: '#047857', col: 'var(--savings)' },
+          { name: 'data-platform', val: res.direct.data, cx: 410, top: '#FCD34D', left: '#F59E0B', right: '#B45309', col: 'var(--warn)' },
+          { name: 'Unallocated', val: res.unalloc, cx: 560, top: '#FDA4AF', left: 'url(#wasteHatch5)', right: '#BE123C', col: 'var(--waste)' }
+        ];
+        var svgCols = '';
+        cols.forEach(function (c) {
+          var h = Math.round((c.val / 6000) * 185);
+          if (h > 0) svgCols += isoBox(c.cx, 235, 36, 16, h, c.top, c.left, c.right, '#0F172A');
+          else svgCols += '<ellipse cx="' + c.cx + '" cy="235" rx="34" ry="12" fill="none" stroke="var(--savings)" stroke-dasharray="4 3"/>';
+          svgCols += '<text x="' + c.cx + '" y="' + Math.max(24, 235 - h - 26) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + c.col + '">' + fmtUSD0.format(c.val) + '</text>';
+          svgCols += '<text x="' + c.cx + '" y="264" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + c.name + '</text>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Unallocated %</div><div class="kpi-val num ' + (res.unallocPct === 0 ? 'savings' : 'waste') + '">' + res.unallocPct.toFixed(1) + '%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Schema Errors</div><div class="kpi-val num ' + (res.errors.length === 0 ? 'savings' : 'waste') + '">' + res.errors.length + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 280" role="img" aria-label="Live audit isometric pillars showing allocated teams and unallocated spend">' +
+              '<defs><pattern id="wasteHatch5" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/></pattern></defs>' +
+              svgCols +
+            '</svg>' +
+          '</div>';
+
+        var cfg = {
+          search: {
+            label: '1. aws_s3_bucket.search_index ($900 · Owner: search):',
+            current: ui.chSearch,
+            opts: [
+              { id: 'untagged', label: '{ Name = "search-index" }' },
+              { id: 'case', label: '{ Team = "search" }' },
+              { id: 'ok', label: '{ team = "search" }' }
+            ]
+          },
+          orders: {
+            label: '2. aws_dynamodb_table.orders ($650 · Owner: checkout):',
+            current: ui.chOrders,
+            opts: [
+              { id: 'typo', label: '{ Team = "checkout" }' },
+              { id: 'none', label: '{}' },
+              { id: 'ok', label: '{ team = "checkout" }' }
+            ]
+          },
+          nat: {
+            label: '3. aws_nat_gateway.edge ($650 · Owner: checkout):',
+            current: ui.chNat,
+            opts: [
+              { id: 'untagged', label: '{ Name = "edge-nat" }' },
+              { id: 'upper', label: '{ TEAM = "checkout" }' },
+              { id: 'ok', label: '{ team = "checkout" }' }
+            ]
+          },
+          ml: {
+            label: '4. google_compute_instance.ml_worker ($250 · Owner: data-platform):',
+            current: ui.chMl,
+            opts: [
+              { id: 'invalid', label: '{ team = "Data Platform" }' },
+              { id: 'upper', label: '{ team = "Data_Platform" }' },
+              { id: 'ok', label: '{ team = "data-platform" }' }
+            ]
+          }
+        };
+
+        var act = cfg[ui.activeToken];
+        var txtSearch = cfg.search.opts.find(function (o) { return o.id === ui.chSearch; }).label;
+        var txtOrders = cfg.orders.opts.find(function (o) { return o.id === ui.chOrders; }).label;
+        var txtNat = cfg.nat.opts.find(function (o) { return o.id === ui.chNat; }).label;
+        var txtMl = cfg.ml.opts.find(function (o) { return o.id === ui.chMl; }).label;
+
+        var fb = '';
+        if (ui.chRan) {
+          fb = res.pass
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Unallocated spend is <code>0.0%</code> ($0) and all 4 multi-cloud Terraform blocks pass lowercase schema validation.</div>'
+            : '<div class="feedback-box err"><strong>Issues remaining:</strong> ' + res.errors.join(' ') + '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge challenge">Hardening Challenge</span>' +
+          '<h2 class="step-h2">Fix 4 Broken Multi-Cloud HCL Blocks</h2>' +
+          taskBannerHtml(5, 'Click each dashed token in the HCL block below to fix all 4 metadata errors (target: lowercase <code>team</code>, <code>0.0%</code> unallocated), then click <strong>Validate HCL</strong>.') +
+          '<div class="hcl-box">' +
+            '<div># Standard: lowercase key team in {"checkout","search","data-platform"}</div>' +
+            '<div>aws_s3_bucket.search_index.tags = <button type="button" class="code-token ' + (ui.activeToken === 'search' ? 'active-edit' : '') + (ui.chSearch === 'ok' ? ' fixed' : '') + '" data-tok="search">' + txtSearch + '</button></div>' +
+            '<div>aws_dynamodb_table.orders.tags = <button type="button" class="code-token ' + (ui.activeToken === 'orders' ? 'active-edit' : '') + (ui.chOrders === 'ok' ? ' fixed' : '') + '" data-tok="orders">' + txtOrders + '</button></div>' +
+            '<div>aws_nat_gateway.edge.tags = <button type="button" class="code-token ' + (ui.activeToken === 'nat' ? 'active-edit' : '') + (ui.chNat === 'ok' ? ' fixed' : '') + '" data-tok="nat">' + txtNat + '</button></div>' +
+            '<div>google_compute_instance.ml_worker.labels = <button type="button" class="code-token ' + (ui.activeToken === 'ml' ? 'active-edit' : '') + (ui.chMl === 'ok' ? ' fixed' : '') + '" data-tok="ml">' + txtMl + '</button></div>' +
+          '</div>' +
+          '<div class="token-picker">' +
+            '<div class="token-picker-head">' + act.label + '</div>' +
+            '<div class="seg-group" id="tokenChoices">' +
+              act.opts.map(function (o) {
+                return '<button type="button" class="seg-btn" data-val="' + o.id + '" aria-pressed="' + (act.current === o.id) + '">' + o.label + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="validateBtn" style="margin-bottom:14px;">Validate HCL</button>' +
+          '<div aria-live="polite">' + fb + '</div>' +
+          '<div class="hints-wrap">' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>AWS keys are case-sensitive (<code>team</code> &ne; <code>Team</code>), and GCP labels only allow lowercase letters, digits, hyphens, and underscores.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Look for uppercase <code>Team</code> / <code>TEAM</code> in resources 1–3, and replace the space/uppercase in <code>ml_worker</code> with kebab-case.</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>1: <code>team = "search"</code>; 2: <code>team = "checkout"</code>; 3: <code>team = "checkout"</code>; 4: <code>team = "data-platform"</code>.</p></details>' +
+          '</div>';
+
+        document.querySelectorAll('.code-token').forEach(function (btn) {
+          btn.addEventListener('click', function () { ui.activeToken = btn.dataset.tok; renderStep5(); });
+        });
+        document.getElementById('tokenChoices').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-val]'); if (!b) return;
+          if (ui.activeToken === 'search') ui.chSearch = b.dataset.val;
+          else if (ui.activeToken === 'orders') ui.chOrders = b.dataset.val;
+          else if (ui.activeToken === 'nat') ui.chNat = b.dataset.val;
+          else ui.chMl = b.dataset.val;
+          ui.chRan = false;
+          renderStep5();
+        });
+        document.getElementById('validateBtn').addEventListener('click', function () {
+          ui.chRan = true;
+          var check = evalStep5();
+          if (check.pass) {
+            state.challengePassed = true;
+            state.completedAt = new Date().toISOString();
+            markStepDone(5);
+          }
+          renderChrome(); renderStep5();
+        });
+        document.querySelectorAll('.hints-wrap details').forEach(function (d) {
+          d.addEventListener('toggle', function () {
+            if (d.open) {
+              var t = Number(d.dataset.tier);
+              if (t > state.hintsUsed) { state.hintsUsed = t; saveState(); }
+            }
+          });
+        });
+      }
+
+      /* STEP 6: Transfer Check & Printable Takeaway Card */
+      function renderStep6() {
+        var pred = state.predictions.step6;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 02 Takeaway Reference Card';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="takeaway-card">' +
+            '<h3>Mental Model: Structure + Automation Beat Manual Tagging</h3>' +
+            '<ul>' +
+              '<li><strong>Forward-only activation</strong>: Activate AWS cost allocation keys on Day 0—never expect historical backfill.</li>' +
+              '<li><strong>Strict casing &amp; regex</strong>: Enforce lowercase kebab-case across AWS tags and GCP labels.</li>' +
+              '<li><strong>Structural boundaries</strong>: AWS Accounts/OUs and GCP Projects/Folders catch untaggable egress, support, and snapshot fees.</li>' +
+              '<li><strong>Shift-left IaC</strong>: Use Terraform <code>default_tags</code> + CI/Org Policy checks to prevent future tag drift.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
+        document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
+
+        var opts = [
+          { id: 'a', text: 'Configure Terraform default_tags plus CI policy checks alongside team-scoped AWS accounts or GCP projects.' },
+          { id: 'b', text: 'Schedule a monthly Friday spreadsheet review where engineers manually guess and re-tag missing cloud resources.' },
+          { id: 'c', text: 'Send Slack reminders every quarter asking developers to memorize fifteen mandatory capitalization tag variations.' },
+          { id: 'd', text: 'Route all untagged production workloads into one giant shared bucket and split it evenly across all teams.' }
+        ];
+
+        var html =
+          '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
+          '<h2 class="step-h2">Preventing Future Tag Drift</h2>' +
+          taskBannerHtml(6, 'Select the automation guardrail that keeps unallocated spend below 5% permanently and print your takeaway card.') +
+          '<p class="step-copy">You cleaned up unallocated spend today, but engineers deploy 40 Terraform PRs a week. Which guardrail prevents tag drift permanently?</p>' +
+          '<div class="options-list" id="transferOpts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'a') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Shift-left allocation wins.</strong> Provider <code>default_tags</code> + CI/policy guardrails + account/project boundaries prevent untagged spend from ever entering production.'
+              : '<strong>Manual cleanups decay fast.</strong> Automate tags via IaC <code>default_tags</code>, block invalid PRs in CI, and isolate teams by account or project.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('transferOpts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step6 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(6);
+          renderChrome(); renderStep6();
+        });
+      }
+
+      function render() {
+        renderChrome();
+        if (ui.step === 1) renderStep1();
+        else if (ui.step === 2) renderStep2();
+        else if (ui.step === 3) renderStep3();
+        else if (ui.step === 4) renderStep4();
+        else if (ui.step === 5) renderStep5();
+        else renderStep6();
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (ui.step > 1) goToStep(ui.step - 1);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
+        else if (e.key === 'ArrowRight' && ui.step < TOTAL_STEPS) goToStep(ui.step + 1);
+      });
+
+      var resetArmed = false, resetTimer = null;
+      var resetBtn = document.getElementById('resetBtn');
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = 'Confirm reset'; resetBtn.classList.add('btn-danger');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+          }, 4000);
+          return;
+        }
+        window.clearTimeout(resetTimer);
+        resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+        safeDel('finops-lab:' + LESSON_ID);
+        state = loadState();
+        ui.s1Tags = { rds: false, redis: false, kafka: false };
+        ui.s3Arch = 'flat'; ui.s3Visited = { flat: true };
+        ui.chSearch = 'untagged'; ui.chOrders = 'typo'; ui.chNat = 'untagged'; ui.chMl = 'invalid';
+        ui.activeToken = 'search'; ui.chRan = false;
+        goToStep(1);
+      });
+
+      ui.step = getInitialStep();
+      if (state.visitedSteps.indexOf(ui.step) === -1) { state.visitedSteps.push(ui.step); saveState(); }
+      render();
+    })();
+  </script>
+</body>
+</html>

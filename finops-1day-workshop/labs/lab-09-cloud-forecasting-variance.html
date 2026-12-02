@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 09: Cloud Forecasting &amp; Variance — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --brand-accent: #8B5CF6; --brand-soft: rgba(139, 92, 246, 0.18);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --brand-accent: #7C3AED; --brand-soft: #EDE9FE;
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 18px; height: 18px; flex-shrink: 0; display: inline-block; vertical-align: -3.5px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 8px;
+      background-color: var(--brand-soft); border: 1px solid var(--brand-accent);
+      display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+    .lever-block {
+      padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); display: grid; gap: 7px;
+    }
+    .lever-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 650; color: var(--text-muted); font-family: var(--font-mono); }
+    .sub-label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Cloud Forecasting &amp; Variance</div>
+          <div class="phase-tag">Block 3 · Lab 09 · Tough Topic</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">FORECAST ACCURACY</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Simulated workshop telemetry and rates reflect standard public AWS &amp; GCP pricing models for educational practice.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-09-cloud-forecasting-variance';
+      var STORAGE_KEY = 'finops-lab:' + LESSON_ID;
+      var TOTAL_STEPS = 6;
+
+      /* Multi-color duotone & vibrant inline SVG icons tailored per forecasting concept */
+      var ICONS = {
+        lens: '<svg class="icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" fill="#8B5CF6" fill-opacity="0.22" stroke="#A78BFA" stroke-width="1.8"/><path d="M8 13l2.2-2.5 2 1.8L15 8.5" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="#06B6D4" stroke-width="2.2" stroke-linecap="round"/></svg>',
+        trend: '<svg class="icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="#06B6D4" fill-opacity="0.16" stroke="#22D3EE" stroke-width="1.6"/><polyline points="6 15 10 11 13.5 13.5 18 8" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="8" r="1.8" fill="#FBBF24"/></svg>',
+        drivers: '<svg class="icon" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" fill="#8B5CF6" fill-opacity="0.3" stroke="#A78BFA" stroke-width="1.7"/><path d="M3.5 19c0-2.8 2.4-4.5 5.5-4.5s5.5 1.7 5.5 4.5" stroke="#A78BFA" stroke-width="1.7" stroke-linecap="round"/><circle cx="17" cy="10" r="2.4" fill="#F472B6" fill-opacity="0.3" stroke="#F472B6" stroke-width="1.6"/><path d="M14.5 19c.4-1.8 1.6-3.2 3.8-3.4" stroke="#F472B6" stroke-width="1.6" stroke-linecap="round"/></svg>',
+        tunnel: '<svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M3 7l9-3 9 3v10l-9 3-9-3V7z" fill="#F59E0B" fill-opacity="0.18" stroke="#FBBF24" stroke-width="1.7" stroke-linejoin="round"/><line x1="4" y1="12" x2="20" y2="12" stroke="#14B8A6" stroke-width="2" stroke-dasharray="3 2"/></svg>',
+        rocket: '<svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M12 2c3.5 2 5 6 5 11l-5 4-5-4c0-5 1.5-9 5-11z" fill="#F43F5E" fill-opacity="0.24" stroke="#FB7185" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="1.8" fill="#FBBF24"/><path d="M8.5 17.5L6 21M15.5 17.5L18 21" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        calendar: '<svg class="icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="#38BDF8" fill-opacity="0.16" stroke="#38BDF8" stroke-width="1.7"/><path d="M8 3v4M16 3v4M3 10h18" stroke="#818CF8" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#34D399"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" fill="#FBBF24" fill-opacity="0.4" stroke="#F59E0B" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#A78BFA" fill-opacity="0.3" stroke="#8B5CF6" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+        arrowRight: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#10B981" fill-opacity="0.2" stroke="#34D399" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#34D399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none"><polyline points="6 9 6 2 18 2 18 9" stroke="#38BDF8" stroke-width="1.8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="#38BDF8" fill-opacity="0.18" stroke="#38BDF8" stroke-width="1.8"/><rect x="6" y="14" width="12" height="8" fill="#A78BFA" fill-opacity="0.25" stroke="#A78BFA" stroke-width="1.8"/></svg>'
+      };
+
+      function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+      var DEFAULT_STATE = {
+        step: 1, theme: 'dark',
+        visited: { '1': true }, completed: {},
+        s1Model: 'flat', s1Seen: { flat: true }, obs1Pick: null,
+        pred2Pick: null,
+        s3Stage: 'crawl', s3Seen: { crawl: true }, obs3Pick: null,
+        pred4Pick: null,
+        fModel: 'flat', fUnit: 'low', fLaunch: 'ignore', fSp: 'none',
+        transferPick: null
+      };
+
+      function loadState() {
+        var raw = safeGet(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        try {
+          var parsed = JSON.parse(raw);
+          var merged = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          Object.keys(merged).forEach(function (k) {
+            if (parsed[k] !== undefined) merged[k] = parsed[k];
+          });
+          return merged;
+        } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+      }
+
+      var state = loadState();
+      var resetConfirmPending = false;
+      var resetTimer = null;
+
+      function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
+      function markStepDone(n) { state.completed[String(n)] = true; saveState(); }
+
+      var urlStep = new URLSearchParams(window.location.search).get('step');
+      if (urlStep) {
+        var sn = parseInt(urlStep, 10);
+        if (sn >= 1 && sn <= TOTAL_STEPS) { state.step = sn; state.visited[String(sn)] = true; }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme === 'light' ? 'light' : 'dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', state.theme === 'light' ? '#F4F6FA' : '#0B1020');
+        var tBtn = document.getElementById('themeToggle');
+        if (tBtn) tBtn.innerHTML = (state.theme === 'light' ? ICONS.moon : ICONS.sun) + (state.theme === 'light' ? ' Dark' : ' Light');
+      }
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
+        var topY = baseY - h;
+        var topPts = cx + ',' + (topY - ry) + ' ' + (cx + rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + (cx - rx) + ',' + topY;
+        var leftPts = (cx - rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + cx + ',' + (baseY + ry) + ' ' + (cx - rx) + ',' + baseY;
+        var rightPts = cx + ',' + (topY + ry) + ' ' + (cx + rx) + ',' + topY + ' ' + (cx + rx) + ',' + baseY + ' ' + cx + ',' + (baseY + ry);
+        return '<g>' +
+          '<polygon points="' + leftPts + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + rightPts + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + topPts + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = !!state.completed[String(stepNum)];
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + (done ? ICONS.check + ' Task Complete' : 'Your Task') + '</span>' +
+          '<span class="task-status">' + (done ? 'DONE' : 'ACTION NEEDED') + '</span></div>' +
+          '<p class="task-text">' + text + '</p></div>';
+      }
+
+      var ACTUALS_S1 = [
+        { m: 'Jan', act: 40000 }, { m: 'Feb', act: 41000 }, { m: 'Mar', act: 43000 },
+        { m: 'Apr', act: 44000 }, { m: 'May', act: 62000 }, { m: 'Jun', act: 66000 }
+      ];
+      var FORECAST_S1 = {
+        flat:   [42000, 42000, 42000, 42000, 42000, 42000],
+        trend:  [40000, 42000, 44000, 46000, 48000, 50000],
+        driver: [39500, 41200, 42600, 44500, 61100, 64200]
+      };
+
+      var obs1Opts = [
+        { id: 'A', text: 'Flat (-36.4% miss) and Linear Trend (-24.2% miss) break at May launch while Driver-Based holds within ±2.8%', ok: true },
+        { id: 'B', text: 'Flat $42k budgeting stays within 3% of June actuals while Driver-Based under-forecasts May by 40%', ok: false },
+        { id: 'C', text: 'Linear Trend +$2k/mo jumps automatically to $66k in May because trend lines detect product launches early', ok: false },
+        { id: 'D', text: 'All three forecasting models return identical ±2.8% June variance once historical January data is loaded', ok: false }
+      ];
+
+      var pred2Opts = [
+        { id: 'A', text: 'Freeze marketing signups right away until cloud spend drops back down to the static October budget line', ok: false },
+        { id: 'B', text: 'Verify unit cost ($/user) stayed flat—this is healthy revenue scaling, so re-forecast with rolling driver models', ok: true },
+        { id: 'C', text: 'Penalize Engineering KPIs by 32% since exceeding an annual static cap automatically signals cloud waste', ok: false },
+        { id: 'D', text: 'Wait until Q4 ends before adjusting the budget so the variance percentage recovers on its own later', ok: false }
+      ];
+
+      var STAGES_S3 = {
+        crawl: { name: 'Crawl (±20% Band)', band: 20, freq: 'Annual Static Rollup', acc: '±20%', hBand: 112 },
+        walk:  { name: 'Walk (±15% Band)',  band: 15, freq: 'Quarterly Trend Re-Forecast', acc: '±15%', hBand: 84 },
+        run:   { name: 'Run (±12% Band)',   band: 12, freq: 'Monthly Driver-Based Rolling', acc: '±12%', hBand: 66 }
+      };
+
+      var obs3Opts = [
+        { id: 'A', text: 'Moving Crawl -> Walk -> Run shrinks the variance band from ±20% to ±15% to ±12% with monthly driver updates', ok: true },
+        { id: 'B', text: 'Run maturity widens the allowed forecast variance out to ±35% so teams rarely miss executive budget reviews', ok: false },
+        { id: 'C', text: 'Crawl forecasts update hourly with driver telemetry while Run teams only forecast once every October', ok: false },
+        { id: 'D', text: 'Walk and Run both keep variance pinned at ±20% because cloud bills cannot be predicted below twenty percent', ok: false }
+      ];
+
+      var pred4Opts = [
+        { id: 'A', text: 'Treat all +$18,000 (+36%) as pure GPU waste and force Engineering to eliminate the entire $18k delta', ok: false },
+        { id: 'B', text: 'Separate +$10k revenue-backed Volume Variance from +$8k GPU Unit-Cost Efficiency Variance to fix the regression', ok: true },
+        { id: 'C', text: 'Combine Volume and Unit-Cost regressions into one Blended bucket and waive the variance for Finance', ok: false },
+        { id: 'D', text: 'Subtract the +$10k customer growth from +$8k efficiency drift so Finance sees only +$2,000 total variance', ok: false }
+      ];
+
+      var Q3_ACTUALS = [57200, 69800, 75400]; // Total = $202,400
+      function evalForecast() {
+        var unitMap = { low: 0.55, exact: 1.00, high: 1.40 };
+        var launchMap = { ignore: 0, exact: 15, over: 35 };
+        var spMap = { none: 0, exact: 10000, over: 22000 };
+
+        var fc = [0, 0, 0];
+        if (state.fModel === 'flat') {
+          fc = [45000, 45000, 45000];
+        } else if (state.fModel === 'trend') {
+          fc = [48000, 51000, 54000];
+        } else {
+          var u = unitMap[state.fUnit] || 1.00;
+          var lr = launchMap[state.fLaunch] || 0;
+          var sp = spMap[state.fSp] || 0;
+          var reqs = [66, 66 + lr, 69 + lr];
+          fc = reqs.map(function (r) { return Math.round(r * 1000 * u) - sp; });
+        }
+
+        var totFc = fc[0] + fc[1] + fc[2];
+        var totAct = Q3_ACTUALS[0] + Q3_ACTUALS[1] + Q3_ACTUALS[2];
+        var totVar = ((totFc - totAct) / totAct) * 100;
+        var mVars = fc.map(function (v, i) { return ((v - Q3_ACTUALS[i]) / Q3_ACTUALS[i]) * 100; });
+        var maxAbs = Math.max(Math.abs(totVar), Math.abs(mVars[0]), Math.abs(mVars[1]), Math.abs(mVars[2]));
+        var solved = maxAbs <= 12.0;
+        return { fc: fc, totFc: totFc, totAct: totAct, totVar: totVar, mVars: mVars, maxAbs: maxAbs, solved: solved };
+      }
+
+      var transferOpts = [
+        { id: 'A', text: 'Use October annual static flat budgets so every launch triggers an emergency freeze in May', ok: false },
+        { id: 'B', text: 'Use rolling monthly driver-based forecasts (Volume x Unit Cost + Launches + SPs) and split Volume vs Rate variance', ok: true },
+        { id: 'C', text: 'Add a permanent +30% buffer pad onto every team forecast so variance stays near zero regardless of spend', ok: false },
+        { id: 'D', text: 'Exclude Savings Plans and committed CUD discounts from Q3 forecasts so Finance sees gross On-Demand rates only', ok: false }
+      ];
+
+      function renderStage() {
+        var s = state.step;
+        var stTitle = document.getElementById('stageTitle');
+        var stTag = document.getElementById('stageTag');
+        var wrap = document.getElementById('stageContent');
+
+        if (s === 1) {
+          stTitle.innerHTML = ICONS.trend + ' 6-Month Isometric Forecast vs. Actuals';
+          stTag.textContent = state.s1Model === 'flat' ? 'STATIC FLAT ($42K)' : (state.s1Model === 'trend' ? 'LINEAR TREND' : 'DRIVER-BASED (RUN)');
+          var fcArr = FORECAST_S1[state.s1Model];
+          var junErr = ((fcArr[5] - ACTUALS_S1[5].act) / ACTUALS_S1[5].act) * 100;
+          var maxAbsErr = 0;
+          ACTUALS_S1.forEach(function (a, i) {
+            var e = Math.abs(((fcArr[i] - a.act) / a.act) * 100);
+            if (e > maxAbsErr) maxAbsErr = e;
+          });
+          var bars = '';
+          ACTUALS_S1.forEach(function (a, idx) {
+            var x = 68 + idx * 114;
+            var hA = Math.round((a.act / 68000) * 145);
+            var hF = Math.round((fcArr[idx] / 68000) * 145);
+            bars += isoBox(x - 16, 240, 15, 7, hA, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA');
+            bars += isoBox(x + 18, 240, 15, 7, hF,
+              state.s1Model === 'driver' ? '#10B981' : '#F59E0B',
+              state.s1Model === 'driver' ? '#065F46' : '#92400E',
+              state.s1Model === 'driver' ? '#059669' : '#D97706',
+              state.s1Model === 'driver' ? '#34D399' : '#FBBF24');
+            bars += '<text x="' + x + '" y="268" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">' + a.m + (idx === 4 ? ' (Launch!)' : '') + '</text>';
+          });
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">June Actual Spend</div><div class="kpi-val num accent">$66,000</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">June Forecast</div><div class="kpi-val num warn">$' + fcArr[5].toLocaleString() + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">June / Peak Variance</div><div class="kpi-val num ' + (maxAbsErr <= 12 ? 'savings' : 'waste') + '">' + junErr.toFixed(1) + '% (Max ' + maxAbsErr.toFixed(1) + '%)</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 290" role="img" aria-label="6-month actual blue towers vs forecast amber or emerald towers">' +
+                bars +
+                '<text x="380" y="28" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">Left Tower = Actual Spend · Right Tower = Selected Forecast Model</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 2) {
+          stTitle.innerHTML = ICONS.rocket + ' Viral Revenue Growth vs. Static Budget';
+          stTag.textContent = 'VARIABLE CLOUD SCALING';
+          var rev = state.pred2Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Cloud Spend Variance</div><div class="kpi-val num warn">+32% vs Oct Budget</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Active Paying Users</div><div class="kpi-val num savings">+35% Growth</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Cost / User Unit Econ</div><div class="kpi-val num accent">' + (rev ? '-2.2% (Healthier!)' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 278" role="img" aria-label="Cloud spend +32 percent alongside revenue users +35 percent">' +
+                isoBox(225, 232, 68, 30, 128, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+                '<text x="225" y="268" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Cloud Spend (+32%)</text>' +
+                isoBox(535, 232, 68, 30, 142, '#10B981', '#065F46', '#059669', '#34D399') +
+                '<text x="535" y="268" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Customer Revenue (+35%)</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 3) {
+          stTitle.innerHTML = ICONS.tunnel + ' Crawl / Walk / Run Variance Tunnels';
+          var st = STAGES_S3[state.s3Stage];
+          stTag.textContent = st.name.toUpperCase();
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Maturity Stage</div><div class="kpi-val num accent">' + state.s3Stage.toUpperCase() + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Target Accuracy Band</div><div class="kpi-val num savings">' + st.acc + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Cadence &amp; Method</div><div class="kpi-val" style="font-size:14px">' + st.freq + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 274" role="img" aria-label="Isometric variance tunnel tightening from Crawl 20 percent to Run 12 percent">' +
+                isoBox(175, 224, 58, 26, 120, state.s3Stage === 'crawl' ? '#F59E0B' : '#334155', '#1E293B', '#27354A', state.s3Stage === 'crawl' ? '#FBBF24' : '#64748B') +
+                '<text x="175" y="258" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Crawl (±20%)</text>' +
+                isoBox(380, 224, 58, 26, 90, state.s3Stage === 'walk' ? '#3B82F6' : '#334155', '#1E293B', '#27354A', state.s3Stage === 'walk' ? '#60A5FA' : '#64748B') +
+                '<text x="380" y="258" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Walk (±15%)</text>' +
+                isoBox(585, 224, 58, 26, 68, state.s3Stage === 'run' ? '#10B981' : '#334155', '#1E293B', '#27354A', state.s3Stage === 'run' ? '#34D399' : '#64748B') +
+                '<text x="585" y="258" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Run (±12%)</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 4) {
+          stTitle.innerHTML = ICONS.drivers + ' Decompose +$18k Variance: Volume vs. Rate';
+          stTag.textContent = 'VARIANCE BRIDGE';
+          var rev4 = state.pred4Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Total June Overspend</div><div class="kpi-val num warn">+$18,000 (+36%)</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Volume Variance (Growth)</div><div class="kpi-val num savings">+$10,000 (Good)</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">GPU Unit-Cost Drift</div><div class="kpi-val num waste">' + (rev4 ? '+$8,000 (Fix!)' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 274" role="img" aria-label="Variance decomposition bridge splitting 10k good volume from 8k GPU efficiency regression">' +
+                isoBox(165, 226, 56, 25, 110, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+                '<text x="165" y="260" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Plan: $50,000</text>' +
+                isoBox(380, 226, 56, 25, 65, '#10B981', '#065F46', '#059669', '#34D399') +
+                '<text x="380" y="260" text-anchor="middle" fill="#34D399" font-size="11.5" font-weight="600">+$10k Volume (Rev)</text>' +
+                isoBox(595, 226, 56, 25, 52, '#F43F5E', '#881337', '#E11D48', '#FB7185') +
+                '<text x="595" y="260" text-anchor="middle" fill="#FB7185" font-size="11.5" font-weight="600">+$8k Unit Regression</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 5) {
+          stTitle.innerHTML = ICONS.calendar + ' Q3 Rolling Forecast Builder (Jul · Aug · Sep)';
+          stTag.textContent = 'RUN BAND <= ±12.0%';
+          var ev = evalForecast();
+          var mNames = ['Jul ($57.2k)', 'Aug ($69.8k)', 'Sep ($75.4k)'];
+          var fBars = '';
+          for (var i = 0; i < 3; i++) {
+            var x = 145 + i * 235;
+            var hA = Math.round((Q3_ACTUALS[i] / 95000) * 145);
+            var hF = Math.max(18, Math.min(165, Math.round((Math.max(10000, ev.fc[i]) / 95000) * 145)));
+            var okM = Math.abs(ev.mVars[i]) <= 12.0;
+            fBars += isoBox(x - 24, 232, 20, 9, hA, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA');
+            fBars += isoBox(x + 24, 232, 20, 9, hF,
+              okM ? '#10B981' : '#F43F5E', okM ? '#065F46' : '#881337',
+              okM ? '#059669' : '#E11D48', okM ? '#34D399' : '#FB7185');
+            fBars += '<text x="' + x + '" y="260" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">' + mNames[i] + '</text>';
+            fBars += '<text x="' + x + '" y="278" text-anchor="middle" fill="' + (okM ? '#34D399' : '#FB7185') + '" font-size="11" font-family="var(--font-mono)">Fc: $' + ev.fc[i].toLocaleString() + ' (' + ev.mVars[i].toFixed(1) + '%)</text>';
+          }
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Q3 Actual Total</div><div class="kpi-val num accent">$202,400</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Your Q3 Forecast</div><div class="kpi-val num ' + (ev.solved ? 'savings' : 'warn') + '">$' + ev.totFc.toLocaleString() + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Peak Monthly / Q3 Var</div><div class="kpi-val num ' + (ev.solved ? 'savings' : 'waste') + '">' + ev.totVar.toFixed(1) + '% (Max ' + ev.maxAbs.toFixed(1) + '%)</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 294" role="img" aria-label="Q3 July August September Actuals vs Your Rolling Forecast">' + fBars + '</svg>' +
+            '</div>';
+          return;
+        }
+
+        stTitle.innerHTML = ICONS.check + ' Driver-Based Rolling Forecast Loop';
+        stTag.textContent = 'DEBRIEF & HANDOFF';
+        wrap.innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Formula</div><div class="kpi-val num accent">Vol x UnitCost + SP</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Run-Grade Accuracy</div><div class="kpi-val num savings">&le; &plusmn;12% Rolling</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Variance Lens</div><div class="kpi-val num warn">Volume vs Rate</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 760 256" role="img" aria-label="Closed loop from Business Drivers to Rolling Forecast to Variance Bridge">' +
+              isoBox(160, 200, 56, 26, 86, '#8B5CF6', '#4C1D95', '#6D28D9', '#A78BFA') +
+              '<text x="160" y="238" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Business Drivers</text>' +
+              '<line x1="220" y1="164" x2="318" y2="164" stroke="#A78BFA" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(380, 200, 56, 26, 98, '#06B6D4', '#164E63', '#0891B2', '#22D3EE') +
+              '<text x="380" y="238" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Monthly Re-Forecast</text>' +
+              '<line x1="440" y1="164" x2="538" y2="164" stroke="#22D3EE" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(600, 200, 56, 26, 112, '#10B981', '#065F46', '#059669', '#34D399') +
+              '<text x="600" y="238" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Volume / Rate Bridge</text>' +
+            '</svg>' +
+          '</div>';
+      }
+
+      function renderStepPane() {
+        var s = state.step;
+        var el = document.getElementById('stepBody');
+
+        if (s === 1) {
+          var seenAll = state.s1Seen.flat && state.s1Seen.trend && state.s1Seen.driver;
+          var obsHtml = obs1Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs1Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs1="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">Why Static Budgets Break on Cloud Launches</h2>' +
+            '<p class="step-copy">A new AI feature launches in May, jumping cloud spend from <code>$44k</code> to <code>$62k</code> and <code>$66k</code>. Switch across all 3 forecasting engines to see which tracks reality.</p>' +
+            taskBannerHtml(1, 'Click all 3 forecast models below, then complete the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s1="flat" aria-pressed="' + (state.s1Model === 'flat') + '">' + ICONS.calendar + ' 1) Flat ($42k/mo)</button>' +
+              '<button type="button" class="seg-btn" data-s1="trend" aria-pressed="' + (state.s1Model === 'trend') + '">' + ICONS.trend + ' 2) Linear Trend (+$2k/mo)</button>' +
+              '<button type="button" class="seg-btn" data-s1="driver" aria-pressed="' + (state.s1Model === 'driver') + '">' + ICONS.drivers + ' 3) Driver-Based (Users x Unit)</button>' +
+            '</div></div>' +
+            (seenAll ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obsHtml + '</div>' : '<div class="feedback-box info">Inspect all 3 models above to unlock the observation check.</div>') +
+            (state.obs1Pick ? '<div class="feedback-box ' + (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'Correct! Flat and Trend models are blind to May’s product launch, whereas Driver-Based models tie spend directly to user growth.' : 'Check June variance across the 3 options: Flat misses by -36.4%, Trend misses by -24.2%, and Driver-Based stays within ±2.8%.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 2) {
+          var opts2 = pred2Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred2Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred2="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">The Variable Spend Advantage</h2>' +
+            '<p class="step-copy">A viral campaign pushes paying users up <code>+35%</code> while cloud spend rises <code>+32%</code> above last October’s annual budget. Should Finance trigger an emergency spend freeze?</p>' +
+            taskBannerHtml(2, 'Apply FinOps variable-cost thinking before revealing the unit-economics outcome.') +
+            '<div class="options-list">' + opts2 + '</div>' +
+            (state.pred2Pick ? '<div class="feedback-box ' + (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'Spot on! Variable spend rising slower than revenue improves unit margins (-2.2% cost/user). Re-forecast on drivers instead of choking growth!' : 'Remember Principle #2 & #6: Cloud is variable, and Business Value Drives Decisions. Never block +35% revenue for staying below an outdated October cap.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 3) {
+          var seen3 = state.s3Seen.crawl && state.s3Seen.walk && state.s3Seen.run;
+          var obs3Html = obs3Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs3Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs3="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">Forecasting Maturity: Crawl &rarr; Walk &rarr; Run</h2>' +
+            '<p class="step-copy">FinOps maturity sets clear forecast variance bands so Finance knows what accuracy to expect as telemetry matures. Test all three stages.</p>' +
+            taskBannerHtml(3, 'Click Crawl, Walk, and Run below, then complete the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s3="crawl" aria-pressed="' + (state.s3Stage === 'crawl') + '">Crawl (&plusmn;20%)</button>' +
+              '<button type="button" class="seg-btn" data-s3="walk" aria-pressed="' + (state.s3Stage === 'walk') + '">Walk (&plusmn;15%)</button>' +
+              '<button type="button" class="seg-btn" data-s3="run" aria-pressed="' + (state.s3Stage === 'run') + '">Run (&plusmn;12%)</button>' +
+            '</div></div>' +
+            (seen3 ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obs3Html + '</div>' : '<div class="feedback-box info">Inspect Walk and Run stages above to unlock the observation check.</div>') +
+            (state.obs3Pick ? '<div class="feedback-box ' + (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'Exact! Mature Run teams combine monthly rolling cadence with business-driver telemetry to stay inside ±12%.' : 'Look at the KPI boxes as you step from Crawl -> Walk -> Run: ±20% -> ±15% -> ±12%.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 4) {
+          var opts4 = pred4Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred4Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred4="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">Decomposing Volume vs. Rate Variance</h2>' +
+            '<p class="step-copy">June overshoots plan by <code>+$18,000</code> (<code>+36%</code>). Customer requests grew (<code>+$10,000</code> expected scaling), while an unoptimized GPU model bumped unit cost (<code>+$8,000</code>). How should you report this?</p>' +
+            taskBannerHtml(4, 'Predict how FinOps separates healthy Volume Variance from an Efficiency regression.') +
+            '<div class="options-list">' + opts4 + '</div>' +
+            (state.pred4Pick ? '<div class="feedback-box ' + (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'Correct! Volume Variance (+$10k) pays for itself via customer growth, while Unit-Cost Efficiency Variance (+$8k) gets an immediate engineering fix ticket.' : 'Never mash healthy revenue growth together with code efficiency regressions—split Volume Variance from Unit-Cost/Rate Variance!') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalForecast();
+          if (ev.solved && !state.completed['5']) markStepDone(5);
+          el.innerHTML =
+            '<span class="beat-badge challenge">Hardening Challenge</span>' +
+            '<h2 class="step-h2">Hit Run-Grade Accuracy (&le; &plusmn;12%) on Q3</h2>' +
+            '<p class="step-copy">Baseline traffic is <code>66k / 66k / 69k</code> reqs (Jul–Sep). Actuals hit <code>$57.2k / $69.8k / $75.4k</code> (<code>$202,400</code> total). Tune all 4 forecast levers so <strong>every month and the Q3 total</strong> stay inside <code>&plusmn;12%</code>.</p>' +
+            taskBannerHtml(5, 'Configure Methodology, Unit Cost, Launch Impact, and Savings Plan Credit to hit <= ±12% Run variance.') +
+            '<div class="action-panel">' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.lens + ' 1. FORECAST METHODOLOGY</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-fm="flat" aria-pressed="' + (state.fModel === 'flat') + '">Flat ($45k/mo)</button>' +
+                '<button type="button" class="seg-btn" data-fm="trend" aria-pressed="' + (state.fModel === 'trend') + '">Linear Trend (+$3k/mo)</button>' +
+                '<button type="button" class="seg-btn" data-fm="driver" aria-pressed="' + (state.fModel === 'driver') + '">Driver-Based (Req x Unit)</button>' +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.drivers + ' 2. HISTORICAL UNIT COST RATE</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-fu="low" aria-pressed="' + (state.fUnit === 'low') + '">$0.55 / 1k req</button>' +
+                '<button type="button" class="seg-btn" data-fu="exact" aria-pressed="' + (state.fUnit === 'exact') + '">$1.00 / 1k req</button>' +
+                '<button type="button" class="seg-btn" data-fu="high" aria-pressed="' + (state.fUnit === 'high') + '">$1.40 / 1k req</button>' +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.rocket + ' 3. AUGUST LAUNCH TRAFFIC</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-fl="ignore" aria-pressed="' + (state.fLaunch === 'ignore') + '">Ignore Launch (+0)</button>' +
+                '<button type="button" class="seg-btn" data-fl="exact" aria-pressed="' + (state.fLaunch === 'exact') + '">Include (+15k/mo Aug-Sep)</button>' +
+                '<button type="button" class="seg-btn" data-fl="over" aria-pressed="' + (state.fLaunch === 'over') + '">Over-Est (+35k/mo)</button>' +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.tunnel + ' 4. Q3 SAVINGS PLAN CREDIT</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-fs="none" aria-pressed="' + (state.fSp === 'none') + '">No Credit ($0/mo)</button>' +
+                '<button type="button" class="seg-btn" data-fs="exact" aria-pressed="' + (state.fSp === 'exact') + '">Committed (-$10k/mo)</button>' +
+                '<button type="button" class="seg-btn" data-fs="over" aria-pressed="' + (state.fSp === 'over') + '">Overstated (-$22k/mo)</button>' +
+              '</div></div>' +
+            '</div>' +
+            '<div class="feedback-box ' + (ev.solved ? 'ok' : 'err') + '">' +
+              (ev.solved ? '<strong>Run-Grade Accuracy Achieved!</strong> Q3 forecast <strong>$' + ev.totFc.toLocaleString() + '</strong> vs $202,400 actuals (<strong>' + ev.totVar.toFixed(1) + '%</strong> Q3 · max month ' + ev.maxAbs.toFixed(1) + '%)!' :
+                'Max monthly/Q3 variance is <strong>' + ev.maxAbs.toFixed(1) + '%</strong> (must be &le; 12.0%). Tune all 4 levers from Drivers + Rate + Launch + SP Credit.') +
+            '</div>' +
+            '<div class="hints-wrap">' +
+              '<details class="hint-item" data-tier="1"><summary>Hint 1 (Nudge): Why did Flat or Trend fail?</summary><p>Flat ($45k) and Trend ignore both your August product launch and your Savings Plan credits, failing well outside &plusmn;12%.</p></details>' +
+              '<details class="hint-item" data-tier="2"><summary>Hint 2 (Hint): Check July first before August</summary><p>July has 66k baseline reqs and $57.2k actuals: <code>66k * $1.00 - $10k SP = $56k</code> (-2.1%!). Without the -$10k SP credit, July misses by +15.4%.</p></details>' +
+              '<details class="hint-item" data-tier="3"><summary>Hint 3 (Walkthrough): Exact 4 winning settings</summary><p><code>Driver-Based</code> + <code>$1.00 / 1k req</code> + <code>Include (+15k/mo Aug-Sep)</code> + <code>Committed (-$10k/mo)</code> = <code>$56k / $71k / $74k = $201,000</code> (-0.7% variance).</p></details>' +
+            '</div>';
+          return;
+        }
+
+        var trHtml = transferOpts.map(function (o) {
+          var cls = 'option-btn';
+          if (state.transferPick === o.id) cls += o.ok ? ' correct' : ' wrong';
+          return '<button type="button" class="' + cls + '" data-tr="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+        }).join('');
+        el.innerHTML =
+          '<span class="beat-badge debrief">Debrief &amp; Transfer</span>' +
+          '<h2 class="step-h2">Running Your Monthly Forecast Sync</h2>' +
+          '<p class="step-copy">When CFO and Engineering VPs sit down each month to review cloud variance, which operating cadence delivers FinOps Run maturity?</p>' +
+          taskBannerHtml(6, 'Answer the final transfer check to complete Lab 09.') +
+          '<div class="options-list">' + trHtml + '</div>' +
+          (state.transferPick ? '<div class="feedback-box ' + (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'ok' : 'err') + '">' +
+            (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'Locked in! Rolling monthly driver-based forecasts plus Volume vs Rate bridges keep Finance and Engineering aligned all year.' : 'Static October caps and arbitrary +30% padding break down as soon as traffic or commitment discounts shift.') +
+          '</div>' : '') +
+          '<div class="takeaway-card">' +
+            '<h3>Lab 09 Takeaway Card — Cloud Forecasting &amp; Variance</h3>' +
+            '<ul>' +
+              '<li><strong>Use Driver-Based Rolling Forecasts</strong>: Multiply Volume drivers by historical Unit Cost, then fold in Launches + SP/CUD discounts.</li>' +
+              '<li><strong>Know Maturity Bands</strong>: Crawl (&plusmn;20% annual) &rarr; Walk (&plusmn;15% quarterly) &rarr; Run (&plusmn;12% monthly driver-based).</li>' +
+              '<li><strong>Split Volume vs. Rate Variance</strong>: Cheer revenue-backed growth; fix unit-cost regressions fast.</li>' +
+            '</ul>' +
+            '<div class="no-print" style="display:flex;gap:8px;margin-top:12px">' +
+              '<button type="button" class="btn btn-primary" id="printCardBtn">' + ICONS.print + ' Print Takeaway Card</button>' +
+              '<button type="button" class="btn" id="restartBtn">Restart lab</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderChrome() {
+        var pills = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          var cls = 'step-pill';
+          if (state.visited[String(i)]) cls += ' visited';
+          if (state.completed[String(i)]) cls += ' done';
+          pills += '<button type="button" class="' + cls + '" data-step="' + i + '" ' + (state.step === i ? 'aria-current="step"' : '') + '>0' + i + '</button>';
+        }
+        document.getElementById('stepPills').innerHTML = pills;
+        document.getElementById('stepCounter').textContent = 'Step ' + state.step + ' of ' + TOTAL_STEPS;
+        document.getElementById('prevBtn').disabled = state.step <= 1;
+        document.getElementById('nextSlot').innerHTML = state.step < TOTAL_STEPS
+          ? '<button type="button" class="btn btn-primary" id="nextBtn">Next step ' + ICONS.arrowRight + '</button>'
+          : '<button type="button" class="btn btn-primary" id="finishBtn">' + ICONS.check + ' Complete</button>';
+      }
+
+      function renderAll() { applyTheme(); renderChrome(); renderStage(); renderStepPane(); }
+
+      function goToStep(n) {
+        if (n < 1 || n > TOTAL_STEPS) return;
+        state.step = n; state.visited[String(n)] = true; saveState();
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('step', String(n));
+          history.replaceState(null, '', url.toString());
+        } catch (e) {}
+        renderAll();
+      }
+
+      document.getElementById('brandIcon').innerHTML = ICONS.lens;
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState(); applyTheme();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        var btn = document.getElementById('resetBtn');
+        if (!resetConfirmPending) {
+          resetConfirmPending = true; btn.textContent = 'Confirm Reset'; btn.classList.add('btn-danger');
+          resetTimer = setTimeout(function () { resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger'); }, 3000);
+        } else {
+          clearTimeout(resetTimer); resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger');
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1);
+        }
+      });
+
+      document.getElementById('stepPills').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-step]');
+        if (b) goToStep(parseInt(b.getAttribute('data-step'), 10));
+      });
+      document.getElementById('prevBtn').addEventListener('click', function () { goToStep(state.step - 1); });
+      document.getElementById('nextSlot').addEventListener('click', function (e) {
+        if (e.target.closest('#nextBtn')) goToStep(state.step + 1);
+        if (e.target.closest('#finishBtn')) { markStepDone(6); renderAll(); }
+      });
+
+      document.getElementById('stepBody').addEventListener('click', function (e) {
+        var s1 = e.target.closest('[data-s1]');
+        if (s1) { state.s1Model = s1.getAttribute('data-s1'); state.s1Seen[state.s1Model] = true; saveState(); renderAll(); return; }
+        var obs1 = e.target.closest('[data-obs1]');
+        if (obs1) {
+          state.obs1Pick = obs1.getAttribute('data-obs1');
+          if (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok) markStepDone(1);
+          saveState(); renderAll(); return;
+        }
+        var p2 = e.target.closest('[data-pred2]');
+        if (p2) {
+          state.pred2Pick = p2.getAttribute('data-pred2');
+          if (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok) markStepDone(2);
+          saveState(); renderAll(); return;
+        }
+        var s3 = e.target.closest('[data-s3]');
+        if (s3) { state.s3Stage = s3.getAttribute('data-s3'); state.s3Seen[state.s3Stage] = true; saveState(); renderAll(); return; }
+        var obs3 = e.target.closest('[data-obs3]');
+        if (obs3) {
+          state.obs3Pick = obs3.getAttribute('data-obs3');
+          if (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok) markStepDone(3);
+          saveState(); renderAll(); return;
+        }
+        var p4 = e.target.closest('[data-pred4]');
+        if (p4) {
+          state.pred4Pick = p4.getAttribute('data-pred4');
+          if (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok) markStepDone(4);
+          saveState(); renderAll(); return;
+        }
+        var fm = e.target.closest('[data-fm]');
+        if (fm) { state.fModel = fm.getAttribute('data-fm'); saveState(); renderAll(); return; }
+        var fu = e.target.closest('[data-fu]');
+        if (fu) { state.fUnit = fu.getAttribute('data-fu'); saveState(); renderAll(); return; }
+        var fl = e.target.closest('[data-fl]');
+        if (fl) { state.fLaunch = fl.getAttribute('data-fl'); saveState(); renderAll(); return; }
+        var fs = e.target.closest('[data-fs]');
+        if (fs) { state.fSp = fs.getAttribute('data-fs'); saveState(); renderAll(); return; }
+        var tr = e.target.closest('[data-tr]');
+        if (tr) {
+          state.transferPick = tr.getAttribute('data-tr');
+          if (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok) markStepDone(6);
+          saveState(); renderAll(); return;
+        }
+        if (e.target.closest('#printCardBtn')) { window.print(); return; }
+        if (e.target.closest('#restartBtn')) {
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1); return;
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var tg = e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.target.isContentEditable) return;
+        if (e.key === 'ArrowRight' && state.step < TOTAL_STEPS) goToStep(state.step + 1);
+        if (e.key === 'ArrowLeft' && state.step > 1) goToStep(state.step - 1);
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

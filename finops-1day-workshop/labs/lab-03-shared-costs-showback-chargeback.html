@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 03: Shared Costs, Showback &amp; Chargeback — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    .policy-card {
+      padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); margin-bottom: 10px; display: grid; gap: 8px;
+    }
+    .policy-title { font-size: 13px; font-weight: 650; display: flex; justify-content: space-between; gap: 8px; }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Shared Costs, Showback &amp; Chargeback</div>
+          <div class="phase-tag">Block 1 · Lab 03 · Inform &amp; Operate</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">SHARED COSTS</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="disclaimer">Simulated prices are realistic educational baselines (USD), not live provider quotes.</p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-03-shared-costs-showback-chargeback';
+      var TOTAL_STEPS = 6;
+      var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+      var ICONS = {
+        split: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { window.localStorage.removeItem(k); } catch (_) {} }
+
+      function loadState() {
+        var def = { lastStep: 1, visitedSteps: [1], completedSteps: {}, predictions: {}, challengePassed: false, hintsUsed: 0, completedAt: null };
+        var raw = safeGet('finops-lab:' + LESSON_ID);
+        if (!raw) return def;
+        try { return Object.assign(def, JSON.parse(raw)); } catch (_) { return def; }
+      }
+
+      var state = loadState();
+      var ui = {
+        step: 1,
+        s1Rule: 'even',
+        s1Visited: { even: true },
+        s3Model: 'showback',
+        s3Visited: { showback: true },
+        chK8s: 'unalloc',
+        chSupport: 'unalloc',
+        chCrawl: 'chargeback',
+        chRun: 'showback',
+        chRan: false
+      };
+
+      function getInitialStep() {
+        var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
+        if (!isNaN(q) && q >= 1 && q <= TOTAL_STEPS) return q;
+        return (state.lastStep >= 1 && state.lastStep <= TOTAL_STEPS) ? state.lastStep : 1;
+      }
+      function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
+      function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#0B1020' : '#F4F6FA');
+        document.getElementById('themeToggle').innerHTML = (t === 'dark' ? ICONS.sun + ' Light' : ICONS.moon + ' Dark');
+      }
+      var theme = safeGet('finops-lab:theme') || 'dark';
+      applyTheme(theme);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        safeSet('finops-lab:theme', theme);
+        applyTheme(theme);
+      });
+      document.getElementById('brandIcon').innerHTML = ICONS.split;
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
+        if (h <= 0) return '';
+        var p = {
+          bf: [cx, baseY + ry], br: [cx + rx, baseY], bb: [cx, baseY - ry], bl: [cx - rx, baseY],
+          tf: [cx, baseY + ry - h], tr: [cx + rx, baseY - h], tb: [cx, baseY - ry - h], tl: [cx - rx, baseY - h]
+        };
+        function pts(arr) { return arr.map(function (pt) { return pt[0] + ',' + pt[1]; }).join(' '); }
+        return '<g>' +
+          '<polygon points="' + pts([p.bl, p.bf, p.tf, p.tl]) + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.bf, p.br, p.tr, p.tf]) + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.tb, p.tr, p.tf, p.tl]) + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+        '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = Boolean(state.completedSteps[String(stepNum)]);
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + ICONS.target + ' Step Task</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p>' +
+        '</div>';
+      }
+
+      function goToStep(n) {
+        var next = Math.max(1, Math.min(TOTAL_STEPS, n));
+        ui.step = next; state.lastStep = next;
+        if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
+        saveState();
+        try { window.history.replaceState(null, '', '?step=' + next + window.location.hash); } catch (_) {}
+        render();
+      }
+
+      function renderChrome() {
+        var pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          (function (stepNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'step-pill';
+            if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
+            if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
+            if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
+            btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+            btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
+            btn.addEventListener('click', function () { goToStep(stepNum); });
+            pills.appendChild(btn);
+          })(i);
+        }
+        document.getElementById('prevBtn').disabled = ui.step <= 1;
+        document.getElementById('stepCounter').textContent = 'Step ' + ui.step + ' of ' + TOTAL_STEPS;
+        var nextSlot = document.getElementById('nextSlot');
+        nextSlot.innerHTML = '';
+        if (ui.step < TOTAL_STEPS) {
+          var nb = document.createElement('button');
+          nb.type = 'button'; nb.className = 'btn btn-primary'; nb.textContent = 'Next step';
+          nb.addEventListener('click', function () { goToStep(ui.step + 1); });
+          nextSlot.appendChild(nb);
+        } else {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn btn-primary'; rb.textContent = 'Restart lab';
+          rb.addEventListener('click', function () { goToStep(1); });
+          nextSlot.appendChild(rb);
+        }
+      }
+
+      /* STEP 1: Shared Cost Split Comparison + Visual Observation Check */
+      function renderStep1() {
+        var direct = { checkout: 5000, search: 3000, data: 2000 };
+        var shared = { checkout: 2000, search: 2000, data: 2000 };
+        if (ui.s1Rule === 'proportional') shared = { checkout: 3000, search: 1800, data: 1200 };
+        else if (ui.s1Rule === 'telemetry') shared = { checkout: 3600, search: 1800, data: 600 };
+
+        var visitedAll = Boolean(ui.s1Visited.even && ui.s1Visited.proportional && ui.s1Visited.telemetry);
+
+        document.getElementById('stageTitle').innerHTML = ICONS.split + ' Isometric Shared Platform Split ($6,000 Pool)';
+        document.getElementById('stageTag').textContent = ui.s1Rule.toUpperCase();
+
+        var teams = [
+          { name: 'Checkout ($5k · 60% reqs)', cx: 145, d: direct.checkout, s: shared.checkout },
+          { name: 'Search ($3k · 30% reqs)', cx: 340, d: direct.search, s: shared.search },
+          { name: 'Data ($2k · 10% reqs)', cx: 535, d: direct.data, s: shared.data }
+        ];
+        var stacks = '';
+        teams.forEach(function (t) {
+          var hD = Math.round((t.d / 9000) * 190);
+          var hS = Math.round((t.s / 9000) * 190);
+          stacks += isoBox(t.cx, 250, 44, 18, hD, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A');
+          stacks += isoBox(t.cx, 250 - hD, 44, 18, hS, '#FCD34D', '#F59E0B', '#B45309', '#0F172A');
+          stacks += '<text x="' + t.cx + '" y="' + (250 - hD - hS - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text)">' + fmtUSD0.format(t.d + t.s) + ' (+$' + t.s + ')</text>';
+          stacks += '<text x="' + t.cx + '" y="282" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">' + t.name + '</text>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Data Shared Fee</div><div class="kpi-val num ' + (ui.s1Rule === 'even' ? 'waste' : 'savings') + '">' + fmtUSD0.format(shared.data) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Data Markup %</div><div class="kpi-val num warn">+' + Math.round((shared.data / direct.data) * 100) + '%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Checkout Total</div><div class="kpi-val num accent">' + fmtUSD0.format(direct.checkout + shared.checkout) + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 305" role="img" aria-label="Three stacked isometric team pillars showing direct spend plus shared platform cap">' +
+              stacks +
+              '<rect x="190" y="290" width="11" height="9" rx="2" fill="#3B82F6"/><text x="206" y="298" font-size="11" fill="var(--text-muted)">Direct Usage</text>' +
+              '<rect x="340" y="290" width="11" height="9" rx="2" fill="#F59E0B"/><text x="356" y="298" font-size="11" fill="var(--text-muted)">Allocated Shared Platform ($6k)</text>' +
+            '</svg>' +
+          '</div>';
+
+        var obs1 = state.predictions.step1;
+        var obsOpts = [
+          { id: 'a', text: 'Data&rsquo;s shared fee drops by $1,400, falling from $2,000 (Even) down to $600 (Telemetry).' },
+          { id: 'b', text: 'Data&rsquo;s shared fee rises by $1,600, climbing from $2,000 (Even) up to $3,600 (Telemetry).' },
+          { id: 'c', text: 'Proportional and Telemetry give identical $1,800 shared charges to every single team.' },
+          { id: 'd', text: 'Checkout&rsquo;s shared fee drops to $600 under Telemetry while Data climbs to $3,600.' }
+        ];
+        var obsHtml = '';
+        if (visitedAll) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the amber shared block atop Data between <strong>Even Split</strong> and <strong>Telemetry-Based Split</strong>, what changed?</p>' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs1) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs1.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
+                ? '<strong>Observed accurately!</strong> Data generates only 10% of shared cluster requests, so Telemetry drops its shared cost from $2,000 (+100% markup) down to $600 (+30%).'
+                : '<strong>Re-check Data&rsquo;s amber block:</strong> Click Even Split ($2,000) and Telemetry-Based ($600) and compare the Data Shared Fee KPI box.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Compare Three Shared-Cost Allocation Models</h2>' +
+          taskBannerHtml(1, '1) Inspect all 3 split rules below (Even, Proportional, Telemetry), then 2) Answer the visual observation check.') +
+          '<p class="step-copy">A $6,000/mo shared Kubernetes + ingress platform serves 3 teams. Choosing the wrong split rule distorts team unit economics.</p>' +
+          '<div class="action-panel"><div class="seg-group" id="ruleBtns">' +
+            '<button type="button" class="seg-btn" data-r="even" aria-pressed="' + (ui.s1Rule === 'even') + '">Even Split (1/3) ' + (ui.s1Visited.even ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-r="proportional" aria-pressed="' + (ui.s1Rule === 'proportional') + '">Proportional to Spend ' + (ui.s1Visited.proportional ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-r="telemetry" aria-pressed="' + (ui.s1Rule === 'telemetry') + '">Telemetry-Based (60/30/10) ' + (ui.s1Visited.telemetry ? '✓' : '') + '</button>' +
+          '</div></div>' +
+          obsHtml;
+
+        document.getElementById('ruleBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-r]'); if (!b) return;
+          ui.s1Rule = b.dataset.r; ui.s1Visited[ui.s1Rule] = true; renderStep1();
+        });
+        var obsWrap = document.getElementById('obs1Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
+            else saveState();
+            renderChrome(); renderStep1();
+          });
+        }
+      }
+
+      /* STEP 2: Predict Before Reveal #1 — Small-Team Revolt */
+      function renderStep2() {
+        var pred = state.predictions.step2;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Perverse Incentive of Flat Even Splits';
+        document.getElementById('stageTag').textContent = revealed ? 'SHADOW CLUSTERS' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 230" role="img" aria-label="Isometric comparison showing flat split forcing small team into unshared shadow cluster">' +
+              isoBox(190, 185, 44, 18, 42, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+              isoBox(190, 185 - 42, 44, 18, 42, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A') +
+              '<text x="190" y="78" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">Data: $2k + $2k (+100%)</text>' +
+              '<text x="190" y="216" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">Shared Even-Split Pool</text>' +
+              (revealed
+                ? isoBox(490, 185, 44, 18, 92, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') +
+                  '<text x="490" y="72" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--warn)">Shadow Cluster (+Ops Waste)</text>' +
+                  '<text x="490" y="216" font-size="11.5" text-anchor="middle" fill="var(--warn)">Team leaves shared platform</text>'
+                : '<text x="490" y="124" font-size="14" text-anchor="middle" fill="var(--text-muted)">?</text>') +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'The small Data team optimizes shared nodes happily because every team pays the exact same fee.' },
+          { id: 'b', text: 'The small Data team spins up their own unshared shadow cluster to dodge the +100% tax.' },
+          { id: 'c', text: 'The large Checkout team pays double to subsidize smaller teams under an even split.' },
+          { id: 'd', text: 'Total organization cloud spend drops by 50% because shared clusters disappear overnight.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">Why Even Splits Trigger Shadow Infrastructure</h2>' +
+          taskBannerHtml(2, 'Predict the behavioral fallout when Finance bills a $2,000 team an extra $2,000 flat fee.') +
+          '<p class="step-copy">Your small Data team spends $2,000/mo directly, uses only 10% of the shared platform, and gets hit with a flat $2,000 shared charge. What tends to happen?</p>' +
+          '<div class="options-list" id="pred2Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Real-world FinOps lesson!</strong> Unfair even splits create perverse incentives—small teams leave shared platforms to build duplicate shadow clusters, raising total company cost.'
+              : '<strong>Think about incentives.</strong> If sharing costs a small team $2,000 when a private cluster costs $1,400, they leave the shared platform—hurting overall org efficiency.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred2Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step2 = { choice: c, correct: c === 'b' };
+          markStepDone(2); renderChrome(); renderStep2();
+        });
+      }
+
+      /* STEP 3: Showback vs. Chargeback Flow + Observation Check */
+      function renderStep3() {
+        var isCb = ui.s3Model === 'chargeback';
+        var visitedBoth = Boolean(ui.s3Visited.showback && ui.s3Visited.chargeback);
+
+        document.getElementById('stageTitle').innerHTML = ICONS.split + ' Showback vs. Chargeback Ledger Flow';
+        document.getElementById('stageTag').textContent = isCb ? 'CHARGEBACK (GL DEBIT)' : 'SHOWBACK (VISIBILITY)';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Accounting Action</div><div class="kpi-val num ' + (isCb ? 'warn' : 'accent') + '">' + (isCb ? 'GL Cross-Charge' : 'Informational Only') + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Required Tag Accuracy</div><div class="kpi-val num savings">' + (isCb ? '90%+ (High Trust)' : '50%+ (Crawl OK)') + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 235" role="img" aria-label="Flow from Cloud Invoice to Team Dashboards and optional Finance GL transfer">' +
+              isoBox(125, 165, 36, 16, 65, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+              '<text x="125" y="200" font-size="12" font-weight="700" text-anchor="middle" fill="var(--text)">1. Cloud Invoice</text>' +
+              '<path class="conduit-flow" d="M 165 140 L 295 140" fill="none" stroke="var(--accent)" stroke-width="2.5"/>' +
+              isoBox(340, 165, 38, 17, 65, '#6EE7B7', '#10B981', '#047857', '#0F172A') +
+              '<text x="340" y="200" font-size="12" font-weight="700" text-anchor="middle" fill="var(--savings)">2. Team Showback</text>' +
+              (isCb
+                ? '<path class="conduit-flow" d="M 382 140 L 510 140" fill="none" stroke="var(--warn)" stroke-width="2.5"/>' +
+                  isoBox(555, 165, 38, 17, 78, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') +
+                  '<text x="555" y="200" font-size="12" font-weight="700" text-anchor="middle" fill="var(--warn)">3. GL Budget Debit</text>'
+                : '<path d="M 382 140 L 510 140" fill="none" stroke="var(--border-strong)" stroke-dasharray="4 4" stroke-width="1.5"/>' +
+                  isoBox(555, 165, 38, 17, 22, '#334155', '#1E293B', '#0F172A', '#64748B') +
+                  '<text x="555" y="200" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">Central IT Pays Bill</text>') +
+            '</svg>' +
+          '</div>';
+
+        var obs3 = state.predictions.step3;
+        var obsOpts = [
+          { id: 'a', text: 'Chargeback activates the Finance GL Budget Debit stage and demands 90%+ allocation accuracy.' },
+          { id: 'b', text: 'Showback debits departmental GL budgets immediately even when allocation accuracy is below 50%.' },
+          { id: 'c', text: 'Chargeback skips team visibility dashboards and hides cost metrics from engineering squads.' },
+          { id: 'd', text: 'Both Showback and Chargeback keep all cloud invoices inside the central IT budget.' }
+        ];
+        var obsHtml = '';
+        if (visitedBoth) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the 3rd isometric node and the Required Tag Accuracy KPI between Showback and Chargeback, what changed?</p>' +
+            '<div class="options-list" id="obs3Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs3) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs3.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs3 ? '<div class="feedback-box ' + (obs3.correct ? 'ok' : 'err') + '">' +
+              (obs3.correct
+                ? '<strong>Observed accurately!</strong> Showback informs teams while Central IT pays the invoice; Chargeback moves real P&amp;L budget via Finance GL transfers—so allocation accuracy must be high first.'
+                : '<strong>Re-check node 3 and the KPI strip:</strong> Toggle Showback vs. Chargeback and compare GL Budget Debit and Required Tag Accuracy.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Showback vs. Chargeback Mechanics</h2>' +
+          taskBannerHtml(3, '1) Switch between <strong>Showback</strong> and <strong>Chargeback</strong> to inspect the GL transfer flow, then 2) Answer the visual observation check.') +
+          '<p class="step-copy"><strong>Showback</strong> shows teams what they consume for awareness; <strong>Chargeback</strong> cross-charges departmental general-ledger (GL) budgets.</p>' +
+          '<div class="action-panel"><div class="seg-group" id="cbBtns">' +
+            '<button type="button" class="seg-btn" data-m="showback" aria-pressed="' + (ui.s3Model === 'showback') + '">Showback (Informational)</button>' +
+            '<button type="button" class="seg-btn" data-m="chargeback" aria-pressed="' + (ui.s3Model === 'chargeback') + '">Chargeback (GL Transfer)</button>' +
+          '</div></div>' +
+          obsHtml;
+
+        document.getElementById('cbBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-m]'); if (!b) return;
+          ui.s3Model = b.dataset.m; ui.s3Visited[ui.s3Model] = true; renderStep3();
+        });
+        var obsWrap = document.getElementById('obs3Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step3 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(3);
+            else saveState();
+            renderChrome(); renderStep3();
+          });
+        }
+      }
+
+      /* STEP 4: Predict Before Reveal #2 — Premature Chargeback */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Crawl-Stage Chargeback Failure';
+        document.getElementById('stageTag').textContent = revealed ? 'DISPUTES SPIKE' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 220" role="img" aria-label="Crawl stage 42 percent unallocated spend causing chargeback disputes">' +
+              isoBox(190, 175, 44, 18, 72, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+              isoBox(190, 175 - 72, 44, 18, 52, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A') +
+              '<text x="190" y="34" font-size="12" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">42% Unallocated Guessed!</text>' +
+              '<text x="190" y="206" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">Crawl Allocation Data</text>' +
+              isoBox(490, 175, 44, 18, revealed ? 115 : 44, revealed ? '#FDA4AF' : '#334155', revealed ? '#E11D48' : '#1E293B', revealed ? '#BE123C' : '#0F172A', '#0F172A') +
+              '<text x="490" y="' + (revealed ? 44 : 114) + '" font-size="12.5" font-weight="700" text-anchor="middle" fill="' + (revealed ? 'var(--waste)' : 'var(--text-muted)') + '">' + (revealed ? 'Finance &amp; Eng Escalations' : '?') + '</text>' +
+              '<text x="490" y="206" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">' + (revealed ? 'Zero trust in FinOps reports' : 'Outcome') + '</text>' +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'Teams immediately clean up all missing tags overnight without challenging Finance invoices.' },
+          { id: 'b', text: 'Teams dispute inaccurate GL debits and lose trust because unallocated data is unreliable.' },
+          { id: 'c', text: 'Cloud billing exports automatically backfill missing historical tags to fix GL journals.' },
+          { id: 'd', text: 'Chargeback eliminates shared platform overhead completely from corporate budgets.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">Premature Chargeback Trap</h2>' +
+          taskBannerHtml(4, 'Predict what happens when an org with 42% unallocated spend enforces strict GL Chargeback on Day 1.') +
+          '<p class="step-copy">Leadership skips Showback and forces hard GL budget debits while 42% of resources are still untagged. What happens?</p>' +
+          '<div class="options-list" id="pred4Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Spot on.</strong> Always start with <strong>Showback</strong> in Crawl/Walk to build data trust (~85–90%+ allocated) before enforcing Chargeback GL transfers.'
+              : '<strong>Earn trust before debiting budgets.</strong> Charging teams on 42%-broken allocation triggers endless finance disputes instead of engineering optimization.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred4Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step4 = { choice: c, correct: c === 'b' };
+          markStepDone(4); renderChrome(); renderStep4();
+        });
+      }
+
+      /* STEP 5: Hardening Challenge — Multi-Pool Shared Split + Rollout Policy */
+      function evalStep5() {
+        var direct = { checkout: 6000, search: 4000, data: 2000 };
+        var sh = { checkout: 0, search: 0, data: 0, unalloc: 0 };
+        var issues = [];
+
+        if (ui.chK8s === 'unalloc') { sh.unalloc += 4000; issues.push('Shared K8s ($4,000) is unallocated.'); }
+        else if (ui.chK8s === 'even') { sh.checkout += 1333; sh.search += 1333; sh.data += 1334; }
+        else if (ui.chK8s === 'prop') { sh.checkout += 2000; sh.search += 1333; sh.data += 667; }
+        else { sh.checkout += 2400; sh.search += 1200; sh.data += 400; }
+
+        if (ui.chSupport === 'unalloc') { sh.unalloc += 2000; issues.push('Enterprise Support ($2,000) is unallocated.'); }
+        else if (ui.chSupport === 'even') { sh.checkout += 667; sh.search += 667; sh.data += 666; }
+        else { sh.checkout += 1000; sh.search += 667; sh.data += 333; }
+
+        if (sh.data > 800) issues.push('Data team shared charge ($' + sh.data + ') exceeds the $800 fairness cap.');
+        if (ui.chCrawl !== 'showback') issues.push('Crawl division (58% tagged) should use Showback before hard GL debits.');
+        if (ui.chRun !== 'chargeback') issues.push('Run division (94% tagged) is ready for Chargeback.');
+
+        var pass = sh.unalloc === 0 && sh.data <= 800 && ui.chCrawl === 'showback' && ui.chRun === 'chargeback';
+        return { direct: direct, sh: sh, issues: issues, pass: pass };
+      }
+
+      function renderStep5() {
+        var res = evalStep5();
+        document.getElementById('stageTitle').innerHTML = ICONS.split + ' Live Shared-Pool &amp; Rollout Policy Stage';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'DATA SHARED <= $800';
+
+        var cols = [
+          { name: 'Checkout ($6k)', cx: 110, d: res.direct.checkout, s: res.sh.checkout },
+          { name: 'Search ($4k)', cx: 260, d: res.direct.search, s: res.sh.search },
+          { name: 'Data ($2k)', cx: 410, d: res.direct.data, s: res.sh.data }
+        ];
+        var svgCols = '';
+        cols.forEach(function (c) {
+          var hD = Math.round((c.d / 10000) * 180);
+          var hS = Math.round((c.s / 10000) * 180);
+          svgCols += isoBox(c.cx, 235, 36, 16, hD, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A');
+          if (hS > 0) svgCols += isoBox(c.cx, 235 - hD, 36, 16, hS, '#FCD34D', '#F59E0B', '#B45309', '#0F172A');
+          svgCols += '<text x="' + c.cx + '" y="' + (235 - hD - hS - 26) + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text)">' + fmtUSD0.format(c.d + c.s) + '</text>';
+          svgCols += '<text x="' + c.cx + '" y="264" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">' + c.name + '</text>';
+        });
+        var hU = Math.round((res.sh.unalloc / 10000) * 180);
+        if (hU > 0) svgCols += isoBox(560, 235, 36, 16, hU, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A');
+        else svgCols += '<ellipse cx="560" cy="235" rx="34" ry="12" fill="none" stroke="var(--savings)" stroke-dasharray="4 3"/>';
+        svgCols += '<text x="560" y="' + Math.max(26, 235 - hU - 26) + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (res.sh.unalloc === 0 ? 'var(--savings)' : 'var(--waste)') + '">' + fmtUSD0.format(res.sh.unalloc) + '</text>';
+        svgCols += '<text x="560" y="264" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">Unallocated</text>';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Unallocated Shared</div><div class="kpi-val num ' + (res.sh.unalloc === 0 ? 'savings' : 'waste') + '">' + fmtUSD0.format(res.sh.unalloc) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Data Shared Charge</div><div class="kpi-val num ' + (res.sh.data <= 800 && res.sh.unalloc === 0 ? 'savings' : 'warn') + '">' + fmtUSD0.format(res.sh.data) + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 280" role="img" aria-label="Live stacked isometric pillars of direct and shared pool allocations">' + svgCols + '</svg>' +
+          '</div>';
+
+        var fb = '';
+        if (ui.chRan) {
+          fb = res.pass
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Unallocated shared is <code>$0</code>, Data receives a fair <code>$' + res.sh.data + '</code> (&le; $800), Crawl uses Showback, and Run uses Chargeback.</div>'
+            : '<div class="feedback-box err"><strong>Policy check failed:</strong> ' + res.issues.join(' ') + '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge challenge">Hardening Challenge</span>' +
+          '<h2 class="step-h2">Configure Shared Pools &amp; Rollout Policy</h2>' +
+          taskBannerHtml(5, 'Eliminate unallocated shared spend ($0), keep Data&rsquo;s combined shared charge &le; $800, and assign the right visibility model per maturity division.') +
+          '<div class="policy-card">' +
+            '<div class="policy-title"><span>1. Shared K8s Pool ($4,000)</span><span class="num">Reqs: 60% / 30% / 10%</span></div>' +
+            '<div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-p="k8s" data-v="unalloc" aria-pressed="' + (ui.chK8s === 'unalloc') + '">Unallocated</button>' +
+              '<button type="button" class="seg-btn" data-p="k8s" data-v="even" aria-pressed="' + (ui.chK8s === 'even') + '">Even Split</button>' +
+              '<button type="button" class="seg-btn" data-p="k8s" data-v="prop" aria-pressed="' + (ui.chK8s === 'prop') + '">Proportional</button>' +
+              '<button type="button" class="seg-btn" data-p="k8s" data-v="telemetry" aria-pressed="' + (ui.chK8s === 'telemetry') + '">Telemetry</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="policy-card">' +
+            '<div class="policy-title"><span>2. Enterprise Support ($2,000)</span><span class="num">Billed as % of spend</span></div>' +
+            '<div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-p="sup" data-v="unalloc" aria-pressed="' + (ui.chSupport === 'unalloc') + '">Unallocated</button>' +
+              '<button type="button" class="seg-btn" data-p="sup" data-v="even" aria-pressed="' + (ui.chSupport === 'even') + '">Even Split</button>' +
+              '<button type="button" class="seg-btn" data-p="sup" data-v="prop" aria-pressed="' + (ui.chSupport === 'prop') + '">Proportional</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="policy-card">' +
+            '<div class="policy-title"><span>3. Crawl Division (58% tagged)</span><span>Model</span></div>' +
+            '<div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-p="crawl" data-v="showback" aria-pressed="' + (ui.chCrawl === 'showback') + '">Showback</button>' +
+              '<button type="button" class="seg-btn" data-p="crawl" data-v="chargeback" aria-pressed="' + (ui.chCrawl === 'chargeback') + '">Chargeback</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="policy-card">' +
+            '<div class="policy-title"><span>4. Run Division (94% tagged)</span><span>Model</span></div>' +
+            '<div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-p="run" data-v="showback" aria-pressed="' + (ui.chRun === 'showback') + '">Showback</button>' +
+              '<button type="button" class="seg-btn" data-p="run" data-v="chargeback" aria-pressed="' + (ui.chRun === 'chargeback') + '">Chargeback</button>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="applyPolicyBtn" style="margin-bottom:14px;">Validate policy</button>' +
+          '<div aria-live="polite">' + fb + '</div>' +
+          '<div class="hints-wrap">' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Match each shared pool to its true cost driver (cluster telemetry for K8s, spend ratio for % Enterprise Support), and reserve GL Chargeback for high-trust Run teams.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Even splits charge Data $1,334 + $666 = $2,000. Telemetry on K8s gives Data $400; Proportional on Support gives Data $333 ($733 total &le; $800).</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>K8s &rarr; <code>Telemetry</code>, Support &rarr; <code>Proportional</code>, Crawl &rarr; <code>Showback</code>, Run &rarr; <code>Chargeback</code>.</p></details>' +
+          '</div>';
+
+        document.querySelectorAll('button[data-p]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var p = b.dataset.p, v = b.dataset.v;
+            if (p === 'k8s') ui.chK8s = v;
+            else if (p === 'sup') ui.chSupport = v;
+            else if (p === 'crawl') ui.chCrawl = v;
+            else ui.chRun = v;
+            ui.chRan = false;
+            renderStep5();
+          });
+        });
+        document.getElementById('applyPolicyBtn').addEventListener('click', function () {
+          ui.chRan = true;
+          var check = evalStep5();
+          if (check.pass) {
+            state.challengePassed = true;
+            state.completedAt = new Date().toISOString();
+            markStepDone(5);
+          }
+          renderChrome(); renderStep5();
+        });
+        document.querySelectorAll('.hints-wrap details').forEach(function (d) {
+          d.addEventListener('toggle', function () {
+            if (d.open) {
+              var t = Number(d.dataset.tier);
+              if (t > state.hintsUsed) { state.hintsUsed = t; saveState(); }
+            }
+          });
+        });
+      }
+
+      /* STEP 6: Transfer Check & Printable Takeaway Card */
+      function renderStep6() {
+        var pred = state.predictions.step6;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 03 Takeaway Reference Card';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="takeaway-card">' +
+            '<h3>Mental Model: Fair Drivers + Trust Before GL Debits</h3>' +
+            '<ul>' +
+              '<li><strong>Split rules in priority order</strong>: Telemetry-based (most accurate) &rarr; Proportional to direct spend &rarr; Even split (avoid for unequal teams).</li>' +
+              '<li><strong>Showback</strong>: Visibility without GL transfers; builds shared language and drives 15–20% behavioral savings early.</li>' +
+              '<li><strong>Chargeback</strong>: Formal GL cross-charging; requires 90%+ allocation accuracy and executive/finance alignment.</li>' +
+              '<li><strong>Shared K8s / NAT</strong>: Allocate using namespace requests/usage telemetry so small teams never subsidize giants.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
+        document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
+
+        var opts = [
+          { id: 'a', text: 'Launch Showback first to build visibility and data trust, then move mature teams to Chargeback later.' },
+          { id: 'b', text: 'Skip Showback entirely and force Finance GL Chargeback on day one with unallocated estimates.' },
+          { id: 'c', text: 'Leave all shared Kubernetes and support costs permanently inside one unallocated central account.' },
+          { id: 'd', text: 'Split every shared platform cost evenly across all teams regardless of actual cluster usage.' }
+        ];
+
+        var html =
+          '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
+          '<h2 class="step-h2">Executive Rollout Sequencing Check</h2>' +
+          taskBannerHtml(6, 'Choose the FinOps-aligned rollout path for a new enterprise cloud practice and print your takeaway card.') +
+          '<p class="step-copy">A CTO asks: <em>&ldquo;Should we enforce Chargeback in Month 1 so teams care about cloud spend?&rdquo;</em> How do you advise them?</p>' +
+          '<div class="options-list" id="transferOpts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'a') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Sound FinOps roadmap.</strong> Showback drives accountability quickly without finance disputes; Chargeback follows once allocation accuracy and GL tooling mature.'
+              : '<strong>Build trust first.</strong> Premature Chargeback or flat even splits erode engineering trust; start with Showback and fair telemetry/proportional drivers.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('transferOpts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step6 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(6);
+          renderChrome(); renderStep6();
+        });
+      }
+
+      function render() {
+        renderChrome();
+        if (ui.step === 1) renderStep1();
+        else if (ui.step === 2) renderStep2();
+        else if (ui.step === 3) renderStep3();
+        else if (ui.step === 4) renderStep4();
+        else if (ui.step === 5) renderStep5();
+        else renderStep6();
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (ui.step > 1) goToStep(ui.step - 1);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
+        else if (e.key === 'ArrowRight' && ui.step < TOTAL_STEPS) goToStep(ui.step + 1);
+      });
+
+      var resetArmed = false, resetTimer = null;
+      var resetBtn = document.getElementById('resetBtn');
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = 'Confirm reset'; resetBtn.classList.add('btn-danger');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+          }, 4000);
+          return;
+        }
+        window.clearTimeout(resetTimer);
+        resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+        safeDel('finops-lab:' + LESSON_ID);
+        state = loadState();
+        ui.s1Rule = 'even'; ui.s1Visited = { even: true };
+        ui.s3Model = 'showback'; ui.s3Visited = { showback: true };
+        ui.chK8s = 'unalloc'; ui.chSupport = 'unalloc'; ui.chCrawl = 'chargeback'; ui.chRun = 'showback'; ui.chRan = false;
+        goToStep(1);
+      });
+
+      ui.step = getInitialStep();
+      if (state.visitedSteps.indexOf(ui.step) === -1) { state.visitedSteps.push(ui.step); saveState(); }
+      render();
+    })();
+  </script>
+</body>
+</html>

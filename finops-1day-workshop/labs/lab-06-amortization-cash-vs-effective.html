@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 06: Amortization: Cash vs. Effective — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    .ledger-row {
+      display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center;
+      padding: 9px 11px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--code-bg); cursor: pointer; text-align: left; color: var(--text);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .ledger-row:hover { border-color: var(--border-strong); }
+    .ledger-row[aria-pressed="true"] { border-color: var(--accent); background-color: var(--accent-soft); }
+    .sub-label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .sql-box {
+      padding: 13px 14px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background-color: var(--code-bg); font-family: var(--font-mono); font-size: 13px; line-height: 1.9;
+    }
+    .token-btn {
+      display: inline-block; padding: 2px 8px; border-radius: 5px; border: 1px dashed var(--accent);
+      background-color: var(--accent-soft); color: var(--accent); font-family: var(--font-mono);
+      font-size: 12.5px; font-weight: 700; cursor: pointer; margin: 0 2px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .token-btn:hover { background-color: var(--surface-elevated); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Amortization: Cash vs. EffectiveCost</div>
+          <div class="phase-tag">Block 3 · Lab 06 · Tough Topic 2A</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">AMORTIZATION BASICS</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Simulated workshop telemetry and rates reflect standard public AWS &amp; GCP pricing models for educational practice.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-06-amortization-cash-vs-effective';
+      var STORAGE_KEY = 'finops-lab:' + LESSON_ID;
+      var TOTAL_STEPS = 6;
+
+      var ICONS = {
+        layers: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        arrowRight: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+      var DEFAULT_STATE = {
+        step: 1, theme: 'dark',
+        visited: { '1': true }, completed: {},
+        s1View: 'none', s1Seen: { buy: false, amort: false }, obs1Pick: null,
+        pred2Pick: null,
+        s3Pay: 'all', s3Seen: { all: true }, obs3Pick: null,
+        s4Picks: {},
+        sqlMetric: 0, sqlTax: 0, sqlStatus: 0,
+        transferPick: null
+      };
+
+      function loadState() {
+        var raw = safeGet(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        try {
+          var parsed = JSON.parse(raw);
+          var merged = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          Object.keys(merged).forEach(function (k) {
+            if (parsed[k] !== undefined) merged[k] = parsed[k];
+          });
+          return merged;
+        } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+      }
+
+      var state = loadState();
+      var resetConfirmPending = false;
+      var resetTimer = null;
+
+      function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
+      function markStepDone(n) { state.completed[String(n)] = true; saveState(); }
+
+      var urlStep = new URLSearchParams(window.location.search).get('step');
+      if (urlStep) {
+        var sn = parseInt(urlStep, 10);
+        if (sn >= 1 && sn <= TOTAL_STEPS) { state.step = sn; state.visited[String(sn)] = true; }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme === 'light' ? 'light' : 'dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', state.theme === 'light' ? '#F4F6FA' : '#0B1020');
+        var tBtn = document.getElementById('themeToggle');
+        if (tBtn) tBtn.innerHTML = (state.theme === 'light' ? ICONS.moon : ICONS.sun) + (state.theme === 'light' ? ' Dark' : ' Light');
+      }
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
+        var topY = baseY - h;
+        var topPts = cx + ',' + (topY - ry) + ' ' + (cx + rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + (cx - rx) + ',' + topY;
+        var leftPts = (cx - rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + cx + ',' + (baseY + ry) + ' ' + (cx - rx) + ',' + baseY;
+        var rightPts = cx + ',' + (topY + ry) + ' ' + (cx + rx) + ',' + topY + ' ' + (cx + rx) + ',' + baseY + ' ' + cx + ',' + (baseY + ry);
+        return '<g>' +
+          '<polygon points="' + leftPts + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + rightPts + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + topPts + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = !!state.completed[String(stepNum)];
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + (done ? ICONS.check + ' Task Complete' : 'Your Task') + '</span>' +
+          '<span class="task-status">' + (done ? 'DONE' : 'ACTION NEEDED') + '</span></div>' +
+          '<p class="task-text">' + text + '</p></div>';
+      }
+
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      var obs1Opts = [
+        { id: 'A', text: 'January drops from a $13,500 cash spike into 12 equal $2,500 amortized towers ($30,000 total unchanged)', ok: true },
+        { id: 'B', text: 'Amortizing cuts the annual $30,000 total down to $18,000 by removing January from the ledger', ok: false },
+        { id: 'C', text: 'February through December jump to $13,500 each so all 12 months match January cash billing', ok: false },
+        { id: 'D', text: 'January remains at $13,500 while February drops to $0 because upfront fees never amortize forward', ok: false }
+      ];
+
+      var pred2Opts = [
+        { id: 'A', text: 'Engineering shut down 89% of production clusters on January 31 and switched everything to Spot', ok: false },
+        { id: 'B', text: 'Usage never changed—January BilledCost held the $12,000 upfront cash payment while Feb shows $1,500 base only', ok: true },
+        { id: 'C', text: 'AWS forgave February usage charges automatically as a loyalty bonus for signing a 1-year contract', ok: false },
+        { id: 'D', text: 'February billing lagged by 30 days and will be added onto the March cash invoice retroactively', ok: false }
+      ];
+
+      var obs3Opts = [
+        { id: 'A', text: 'Monthly EffectiveCost remains flat at $2,500/mo across All-Upfront, Partial-Upfront, and No-Upfront', ok: true },
+        { id: 'B', text: 'No-Upfront doubles monthly EffectiveCost to $5,000/mo compared with paying All-Upfront in January', ok: false },
+        { id: 'C', text: 'Partial-Upfront (50/50) lowers EffectiveCost only in June while doubling January and December totals', ok: false },
+        { id: 'D', text: 'All-Upfront produces $0 EffectiveCost from February through December while No-Upfront charges $13,500/mo', ok: false }
+      ];
+
+      var LEDGER_ROWS = [
+        { id: 'r1', cat: 'Purchase', status: 'NULL', billed: '$12,000.00', eff: '$0.00', desc: '1-Yr SP Upfront Purchase', trap: true, why: 'TRAP 1: Never sum Purchase BilledCost with EffectiveCost Usage or you double-count the $12,000!' },
+        { id: 'r2', cat: 'Usage', status: 'Used', billed: '$0.00', eff: '$833.33', desc: 'Prod EC2 covered by SP (83.3%)', trap: false, why: 'Clean amortized Used commitment row.' },
+        { id: 'r3', cat: 'Usage', status: 'Unused', billed: '$0.00', eff: '$166.67', desc: 'Idle SP fee wasted this month (16.7%)', trap: true, why: 'TRAP 2: Excluding Unused rows hides $166.67 of real amortized cash you still owe!' },
+        { id: 'r4', cat: 'Usage', status: 'NULL', billed: '$1,500.00', eff: '$1,500.00', desc: 'On-Demand overflow spend', trap: false, why: 'Clean On-Demand usage row.' },
+        { id: 'r5', cat: 'Tax', status: 'NULL', billed: '$900.00', eff: '$900.00', desc: 'Sales Tax / VAT line item', trap: false, why: 'Sales tax—filtered out via ChargeCategory != Tax.' }
+      ];
+
+      var SQL_METRICS = ['SUM(BilledCost)', 'SUM(EffectiveCost)', 'SUM(ListCost)'];
+      var SQL_TAX = ["ChargeCategory IN ('Usage', 'Purchase')", "ChargeCategory != 'Tax'", "ChargeCategory = 'Purchase'"];
+      var SQL_STATUS = ["Only 'Used'", "Include 'Used', 'Unused', & NULL", "Only 'NULL'"];
+
+      function evalSql() {
+        var m = state.sqlMetric, t = state.sqlTax, s = state.sqlStatus;
+        var exact = (m === 1 && t === 1 && s === 1);
+        var shown = 0;
+        var issue = '';
+        if (m === 0) {
+          shown = t === 0 ? 13200 : (t === 2 ? 12000 : 1200);
+          issue = 'Using BilledCost misses amortized EffectiveCost ($3,000) or pulls the $12,000 Purchase spike.';
+        } else if (m === 2) {
+          shown = 4500;
+          issue = 'SUM(ListCost) reports public On-Demand retail rates ($4,500) instead of your discounted EffectiveCost.';
+        } else {
+          if (t === 2) { shown = 0; issue = "Filtering to ChargeCategory = 'Purchase' drops all Usage rows!"; }
+          else if (t === 0) {
+            shown = s === 0 ? 2500 : (s === 2 ? 1200 : 4200);
+            issue = 'Allowing Purchase alongside Tax/Usage risks Purchase double-counts in BilledCost views.';
+          } else {
+            if (s === 0) { shown = 2500; issue = "Only 'Used' drops $1,200 On-Demand AND hides $500 Unused commitment waste!"; }
+            else if (s === 2) { shown = 1200; issue = "Only 'NULL' drops all Savings Plan usage!"; }
+            else { shown = 4200; }
+          }
+        }
+        return { exact: exact, shown: shown, issue: issue };
+      }
+
+      var transferOpts = [
+        { id: 'A', text: 'Recommend immediately terminating half of Prod EC2 in April to pay back the March cash spike', ok: false },
+        { id: 'B', text: 'Present EffectiveCost alongside BilledCost: cash spiked from SP renewal while daily run-rate stayed flat', ok: true },
+        { id: 'C', text: 'Tell the CFO to switch to No-Upfront because Upfront commitments add $36,000 of extra cloud usage', ok: false },
+        { id: 'D', text: 'Delete all ChargeCategory = Purchase rows from Finance bank statements so Cash looks smooth', ok: false }
+      ];
+
+      function renderStage() {
+        var s = state.step;
+        var stTitle = document.getElementById('stageTitle');
+        var stTag = document.getElementById('stageTag');
+        var wrap = document.getElementById('stageContent');
+
+        if (s === 1) {
+          stTitle.innerHTML = ICONS.layers + ' 12-Month Isometric Cost Ledger';
+          stTag.textContent = state.s1View === 'amort' ? 'EFFECTIVECOST (AMORTIZED)' : (state.s1View === 'buy' ? 'BILLEDCOST (CASH SPIKE)' : 'BASELINE PRE-SP');
+
+          var bars = '';
+          MONTHS.forEach(function (m, idx) {
+            var x = 44 + idx * 59;
+            var v = 1500;
+            if (state.s1View === 'buy') v = idx === 0 ? 13500 : 1500;
+            else if (state.s1View === 'amort') v = 2500;
+            var h = Math.round((v / 13500) * 165) + (v === 2500 ? 18 : 10);
+            var tF = '#3B82F6', lF = '#1E3A8A', rF = '#2563EB', sF = '#60A5FA';
+            if (state.s1View === 'buy' && idx === 0) { tF = '#F43F5E'; lF = '#881337'; rF = '#E11D48'; sF = '#FB7185'; }
+            else if (state.s1View === 'amort') { tF = '#10B981'; lF = '#065F46'; rF = '#059669'; sF = '#34D399'; }
+            bars += isoBox(x, 250, 17, 8, h, tF, lF, rF, sF);
+            bars += '<text x="' + x + '" y="274" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">' + m + '</text>';
+            if (idx === 0 || idx === 1) {
+              bars += '<text x="' + x + '" y="' + (234 - h) + '" text-anchor="middle" fill="' + sF + '" font-size="10" font-weight="700" font-family="var(--font-mono)">$' + v.toLocaleString() + '</text>';
+            }
+          });
+
+          var janTxt = state.s1View === 'buy' ? '$13,500' : (state.s1View === 'amort' ? '$2,500' : '$1,500');
+          var febTxt = state.s1View === 'amort' ? '$2,500' : '$1,500';
+          var annTxt = state.s1View === 'none' ? '$18,000' : '$30,000';
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">January Cost</div><div class="kpi-val num ' + (state.s1View === 'buy' ? 'waste' : 'savings') + '">' + janTxt + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Feb&ndash;Dec Monthly</div><div class="kpi-val num accent">' + febTxt + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Annual Cash Outlay</div><div class="kpi-val num savings">' + annTxt + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 294" role="img" aria-label="12-month isometric cloud ledger comparing Cash vs EffectiveCost">' + bars + '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 2) {
+          stTitle.innerHTML = ICONS.layers + ' The January Invoice Shock';
+          stTag.textContent = 'BILLEDCOST DISTORTION';
+          var rev = state.pred2Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Jan BilledCost (Cash)</div><div class="kpi-val num waste">$13,500</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Feb BilledCost (Cash)</div><div class="kpi-val num accent">$1,500 (-89%)</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Actual EffectiveCost</div><div class="kpi-val num savings">' + (rev ? '$2,500 Both!' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 286" role="img" aria-label="January cash spike vs February apparent drop">' +
+                isoBox(215, 240, 70, 32, 165, '#F43F5E', '#881337', '#E11D48', '#FB7185') +
+                '<text x="215" y="276" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">January Cash: $13,500</text>' +
+                isoBox(535, 240, 70, 32, 30, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+                '<text x="535" y="276" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">February Cash: $1,500</text>' +
+                (rev ? '<line x1="95" y1="190" x2="665" y2="190" stroke="#34D399" stroke-width="2.5" stroke-dasharray="6 4"/><text x="380" y="180" text-anchor="middle" fill="#34D399" font-size="12" font-weight="700" font-family="var(--font-mono)">True Amortized Usage: Flat $2,500/mo!</text>' : '') +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 3) {
+          stTitle.innerHTML = ICONS.layers + ' Upfront vs. Partial vs. No-Upfront Cash Curves';
+          stTag.textContent = state.s3Pay === 'all' ? 'ALL-UPFRONT ($12K JAN)' : (state.s3Pay === 'part' ? 'PARTIAL 50/50 ($6K + $500/MO)' : 'NO-UPFRONT ($1K/MO FLAT)');
+          var pBars = '';
+          MONTHS.forEach(function (m, idx) {
+            var x = 44 + idx * 59;
+            var cash = 2500;
+            if (state.s3Pay === 'all') cash = idx === 0 ? 13500 : 1500;
+            else if (state.s3Pay === 'part') cash = idx === 0 ? 8000 : 2000;
+            var h = Math.round((cash / 13500) * 165) + 12;
+            var col = state.s3Pay === 'no' ? '#10B981' : (idx === 0 ? '#F59E0B' : '#3B82F6');
+            var lC = state.s3Pay === 'no' ? '#065F46' : (idx === 0 ? '#92400E' : '#1E3A8A');
+            var rC = state.s3Pay === 'no' ? '#059669' : (idx === 0 ? '#D97706' : '#2563EB');
+            var sC = state.s3Pay === 'no' ? '#34D399' : (idx === 0 ? '#FBBF24' : '#60A5FA');
+            pBars += isoBox(x, 246, 17, 8, h, col, lC, rC, sC);
+            pBars += '<text x="' + x + '" y="270" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">' + m + '</text>';
+            if (idx === 0 || idx === 6) {
+              pBars += '<text x="' + x + '" y="' + (230 - h) + '" text-anchor="middle" fill="' + sC + '" font-size="10" font-weight="700" font-family="var(--font-mono)">$' + cash.toLocaleString() + '</text>';
+            }
+          });
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Jan Cash BilledCost</div><div class="kpi-val num warn">$' + (state.s3Pay === 'all' ? '13,500' : (state.s3Pay === 'part' ? '8,000' : '2,500')) + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Feb&ndash;Dec Cash</div><div class="kpi-val num accent">$' + (state.s3Pay === 'all' ? '1,500' : (state.s3Pay === 'part' ? '2,000' : '2,500')) + '/mo</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Amortized EffectiveCost</div><div class="kpi-val num savings">$2,500/mo FLAT</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 292" role="img" aria-label="Cash curve changing across payment types while dashed EffectiveCost stays flat">' +
+                pBars +
+                '<line x1="25" y1="204" x2="735" y2="204" stroke="#34D399" stroke-width="2.5" stroke-dasharray="7 4"/>' +
+                '<text x="732" y="196" text-anchor="end" fill="#34D399" font-size="11" font-weight="700" font-family="var(--font-mono)">EffectiveCost = $2,500/mo Flat Across ALL 3</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 4) {
+          stTitle.innerHTML = ICONS.layers + ' FOCUS Commitment Utilization Gauge';
+          stTag.textContent = 'USED VS UNUSED AMORTIZATION';
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Monthly Commitment</div><div class="kpi-val num">$1,000.00</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Used (Matched Workloads)</div><div class="kpi-val num savings">$833.33 (83.3%)</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Unused (Wasted Burn)</div><div class="kpi-val num waste">$166.67 (16.7%)</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 278" role="img" aria-label="Isometric split showing Used vs Unused commitment blocks and Purchase double-count warning">' +
+                isoBox(160, 225, 58, 26, 130, '#F43F5E', '#881337', '#E11D48', '#FB7185') +
+                '<text x="160" y="262" text-anchor="middle" fill="#FB7185" font-size="11.5" font-weight="700">Purchase ($12,000 Cash) — Exclude!</text>' +
+                isoBox(390, 225, 58, 26, 95, '#10B981', '#065F46', '#059669', '#34D399') +
+                '<text x="390" y="262" text-anchor="middle" fill="#34D399" font-size="11.5" font-weight="700">Used ($833.33 Eff)</text>' +
+                isoBox(600, 225, 58, 26, 40, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+                '<text x="600" y="262" text-anchor="middle" fill="#FBBF24" font-size="11.5" font-weight="700">Unused ($166.67 Eff) — Keep!</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 5) {
+          stTitle.innerHTML = ICONS.layers + ' FOCUS Ledger Query Simulator';
+          stTag.textContent = 'LIVE AMORTIZED OUTPUT';
+          var ev = evalSql();
+          var h = Math.min(175, Math.max(20, Math.round((ev.shown / 16200) * 165) + (ev.shown === 4200 ? 60 : 12)));
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Query Monthly Output</div><div class="kpi-val num ' + (ev.exact ? 'savings' : 'waste') + '">$' + ev.shown.toLocaleString() + '.00</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Target Amortized Total</div><div class="kpi-val num accent">$4,200.00</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Effective Savings Rate</div><div class="kpi-val num savings">' + (ev.exact ? '6.67% ESR' : 'Skewed') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 272" role="img" aria-label="Isometric comparison of student SQL output vs true 4,200 dollar target">' +
+                isoBox(240, 232, 68, 30, 86, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+                '<text x="240" y="264" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">True Monthly: $4,200 (Used+Unused+OD)</text>' +
+                isoBox(530, 232, 68, 30, h, ev.exact ? '#10B981' : '#F43F5E', ev.exact ? '#065F46' : '#881337', ev.exact ? '#059669' : '#E11D48', ev.exact ? '#34D399' : '#FB7185') +
+                '<text x="530" y="264" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Your SQL Output: $' + ev.shown.toLocaleString() + '</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        stTitle.innerHTML = ICONS.check + ' Cash vs. Effective Reporting Alignment';
+        stTag.textContent = 'DEBRIEF & HANDOFF';
+        wrap.innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Finance AP / Cash</div><div class="kpi-val num warn">BilledCost</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Unit Economics</div><div class="kpi-val num savings">EffectiveCost</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Savings Benchmark</div><div class="kpi-val num accent">ListCost (ESR)</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 760 264" role="img" aria-label="Three FOCUS cost pillars: BilledCost, EffectiveCost, ListCost">' +
+              isoBox(160, 204, 58, 26, 95, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+              '<text x="160" y="246" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">BilledCost (Invoices)</text>' +
+              isoBox(380, 204, 58, 26, 95, '#10B981', '#065F46', '#059669', '#34D399') +
+              '<text x="380" y="246" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">EffectiveCost (Amortized)</text>' +
+              isoBox(600, 204, 58, 26, 95, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+              '<text x="600" y="246" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">ListCost (Public Retail)</text>' +
+            '</svg>' +
+          '</div>';
+      }
+
+      function renderStepPane() {
+        var s = state.step;
+        var el = document.getElementById('stepBody');
+
+        if (s === 1) {
+          var seenBoth = state.s1Seen.buy && state.s1Seen.amort;
+          var obsHtml = obs1Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs1Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs1="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">Slice the January Upfront Spike</h2>' +
+            '<p class="step-copy">Your baseline spend is <code>$1,500/mo</code>. First click <strong>1) Buy $12,000 Upfront SP</strong> to trigger the January cash spike, then click <strong>2) Amortize to EffectiveCost</strong> to slice it evenly across all 12 months.</p>' +
+            taskBannerHtml(1, 'Click 1) Buy $12,000 Upfront SP, then 2) Amortize to EffectiveCost, then answer the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s1="buy" aria-pressed="' + (state.s1View === 'buy') + '">1) Buy $12,000 Upfront SP</button>' +
+              '<button type="button" class="seg-btn" data-s1="amort" aria-pressed="' + (state.s1View === 'amort') + '">2) Amortize to EffectiveCost</button>' +
+            '</div></div>' +
+            (seenBoth ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obsHtml + '</div>' : '<div class="feedback-box info">Click both actions in sequence (1 then 2) to unlock the Visual Observation Check.</div>') +
+            (state.obs1Pick ? '<div class="feedback-box ' + (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'Correct! Amortization changes the accounting view from spiky Cash ($13,500 Jan) to flat daily run-rate ($2,500/mo), keeping the $30,000 annual total unchanged.' : 'Look closely at the KPI strip: both modes sum to $30,000/yr, but Amortize smooths Jan $13,500 -> $2,500/mo across all 12 bars.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 2) {
+          var opts2 = pred2Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred2Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred2="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">The January Invoice Shock</h2>' +
+            '<p class="step-copy">A Finance VP opens the unamortized Cash report: January shows <code>$13,500</code> and February shows <code>$1,500</code> (<code>-89%</code>). Did Engineering turn off 89% of production?</p>' +
+            taskBannerHtml(2, 'Predict why February BilledCost appears 89% lower than January.') +
+            '<div class="options-list">' + opts2 + '</div>' +
+            (state.pred2Pick ? '<div class="feedback-box ' + (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'Spot on! BilledCost reflects cash invoicing timing—never use BilledCost alone to judge engineering unit cost efficiency.' : 'Remember Step 1: Usage stayed completely flat at $2,500/mo amortized; only the cash payment landed in January.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 3) {
+          var seen3 = state.s3Seen.all && state.s3Seen.part && state.s3Seen.no;
+          var obs3Html = obs3Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs3Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs3="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">All-Upfront vs. Partial vs. No-Upfront Curves</h2>' +
+            '<p class="step-copy">Toggle all three payment schedules for a <code>$12,000/yr</code> commitment (plus <code>$1,500/mo</code> base compute) and watch Cash <code>BilledCost</code> vs. the emerald <code>EffectiveCost</code> line.</p>' +
+            taskBannerHtml(3, 'Inspect All-Upfront, Partial-Upfront (50/50), and No-Upfront, then answer the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s3="all" aria-pressed="' + (state.s3Pay === 'all') + '">All-Upfront ($12k Jan)</button>' +
+              '<button type="button" class="seg-btn" data-s3="part" aria-pressed="' + (state.s3Pay === 'part') + '">Partial 50/50 ($6k Jan + $500/mo)</button>' +
+              '<button type="button" class="seg-btn" data-s3="no" aria-pressed="' + (state.s3Pay === 'no') + '">No-Upfront ($1k/mo)</button>' +
+            '</div></div>' +
+            (seen3 ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obs3Html + '</div>' : '<div class="feedback-box info">Click Partial 50/50 and No-Upfront above to unlock the observation check.</div>') +
+            (state.obs3Pick ? '<div class="feedback-box ' + (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'Exact! Payment terms change WHEN Finance pays cash (BilledCost), whereas engineering unit cost (EffectiveCost) stays flat.' : 'Watch the dashed emerald line on the chart: it stays anchored at $2,500/mo across all 3 payment shapes.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 4) {
+          var pCount = Object.keys(state.s4Picks).filter(function (k) { return state.s4Picks[k]; }).length;
+          var exact4 = !!state.s4Picks.r1 && !!state.s4Picks.r3 && pCount === 2;
+          if (exact4 && !state.completed['4']) markStepDone(4);
+          var rowsHtml = LEDGER_ROWS.map(function (r) {
+            var active = !!state.s4Picks[r.id];
+            return '<button type="button" class="ledger-row" data-r4="' + r.id + '" aria-pressed="' + active + '">' +
+              '<div><strong>' + r.cat + '</strong> · Status: <code>' + r.status + '</code><div style="font-size:12px;color:var(--text-muted)">' + r.desc + '</div></div>' +
+              '<div class="num" style="text-align:right;font-size:12px">Billed: ' + r.billed + '<br>Eff: ' + r.eff + '</div>' +
+            '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Interactive Ledger Hunt</span>' +
+            '<h2 class="step-h2">Spot the Two FOCUS Amortization Traps</h2>' +
+            '<p class="step-copy">A commitment runs at <code>83.3%</code> utilization. Click the <strong>exact 2 rows</strong> in this FOCUS ledger that cause double-counting or understatement if mishandled.</p>' +
+            taskBannerHtml(4, 'Select the 2 commitment-accounting trap rows (r1 Purchase and r3 Unused).') +
+            '<div class="action-panel">' + rowsHtml + '</div>' +
+            '<div class="feedback-box ' + (exact4 ? 'ok' : (pCount ? 'info' : 'info')) + '">' +
+              (exact4 ? '<strong>Both Traps Found!</strong> Exclude <code>Purchase</code> rows when summing <code>EffectiveCost</code> (no double-count), and ALWAYS keep <code>Unused</code> commitment fees in amortized spend!' :
+                (pCount === 0 ? 'Click 2 rows above to check your diagnosis.' : 'Selected ' + pCount + ' row(s). Hint: look at which row creates a $12,000 double-count and which row holds $166.67 of wasted idle fee.')) +
+            '</div>';
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalSql();
+          if (ev.exact && !state.completed['5']) markStepDone(5);
+          el.innerHTML =
+            '<span class="beat-badge challenge">Hardening Challenge</span>' +
+            '<h2 class="step-h2">Fix the Amortized FOCUS SQL Query</h2>' +
+            '<p class="step-copy">Click each highlighted SQL token below to repair this executive report so it returns the true amortized monthly total (<code>$4,200.00</code>, <code>6.67% ESR</code>) with zero double-counting or missing waste.</p>' +
+            taskBannerHtml(5, 'Click the three highlighted SQL tokens until Output = $4,200.00 and ESR = 6.67%.') +
+            '<div class="sql-box">' +
+              'SELECT <button type="button" class="token-btn" id="tokMetric">' + SQL_METRICS[state.sqlMetric] + '</button> AS total_cost<br>' +
+              'FROM focus_billing_export<br>' +
+              'WHERE <button type="button" class="token-btn" id="tokTax">' + SQL_TAX[state.sqlTax] + '</button><br>' +
+              '&nbsp;&nbsp;AND (CommitmentDiscountStatus: <button type="button" class="token-btn" id="tokStatus">' + SQL_STATUS[state.sqlStatus] + '</button>);' +
+            '</div>' +
+            '<div class="feedback-box ' + (ev.exact ? 'ok' : 'err') + '" style="margin-top:12px">' +
+              (ev.exact ? '<strong>Challenge Solved!</strong> <code>SUM(EffectiveCost)</code> + <code>ChargeCategory != \'Tax\'</code> + including <code>Used</code>, <code>Unused</code>, and <code>NULL</code> yields exact amortized spend ($4,200.00) and true 6.67% ESR.' : ev.issue) +
+            '</div>' +
+            '<div class="hints-wrap">' +
+              '<details class="hint-item" data-tier="1"><summary>Hint 1 (Nudge): Which FOCUS cost column amortizes commitments?</summary><p><code>EffectiveCost</code> holds amortized fees across usage hours, whereas <code>BilledCost</code> spikes on purchase day.</p></details>' +
+              '<details class="hint-item" data-tier="2"><summary>Hint 2 (Hint): What happens if you drop Unused rows?</summary><p>Dropping <code>Unused</code> makes your Savings Plan look better utilized and hides real unconsumed commitment dollars.</p></details>' +
+              '<details class="hint-item" data-tier="3"><summary>Hint 3 (Walkthrough): Exact 3 tokens</summary><p>Set tokens to: <code>SUM(EffectiveCost)</code>, <code>ChargeCategory != \'Tax\'</code>, and <code>Include \'Used\', \'Unused\', &amp; NULL</code>.</p></details>' +
+            '</div>';
+          return;
+        }
+
+        var trHtml = transferOpts.map(function (o) {
+          var cls = 'option-btn';
+          if (state.transferPick === o.id) cls += o.ok ? ' correct' : ' wrong';
+          return '<button type="button" class="' + cls + '" data-tr="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+        }).join('');
+        el.innerHTML =
+          '<span class="beat-badge debrief">Debrief &amp; Transfer</span>' +
+          '<h2 class="step-h2">Explaining a $36k Renewal Spike to the CFO</h2>' +
+          '<p class="step-copy">A 1-year All-Upfront Savings Plan renews on March 1 for <code>$36,000</code>, causing March AP cash outflow to spike. How do you defend engineering unit economics?</p>' +
+          taskBannerHtml(6, 'Answer the CFO scenario to complete Lab 06.') +
+          '<div class="options-list">' + trHtml + '</div>' +
+          (state.transferPick ? '<div class="feedback-box ' + (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'ok' : 'err') + '">' +
+            (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'Locked in! Finance reconciles bank statements using BilledCost, while Engineering tracks run-rate and unit cost using EffectiveCost.' : 'Never scale down production workloads just because an annual upfront cash renewal landed on the invoice!') +
+          '</div>' : '') +
+          '<div class="takeaway-card">' +
+            '<h3>Lab 06 Takeaway Card — Amortization Mechanics</h3>' +
+            '<ul>' +
+              '<li><strong>Cash vs. Effective</strong>: <code>BilledCost</code> tracks invoice/cash timing; <code>EffectiveCost</code> spreads upfront fees across usage hours.</li>' +
+              '<li><strong>3 Payment Terms, 1 Effective Line</strong>: All-Upfront, Partial-Upfront, and No-Upfront flatten to the same amortized run-rate curve.</li>' +
+              '<li><strong>FOCUS Query Rule</strong>: Sum <code>EffectiveCost</code>, exclude <code>Tax</code> &amp; <code>Purchase</code> rows, and keep both <code>Used</code> + <code>Unused</code>.</li>' +
+            '</ul>' +
+            '<div class="no-print" style="display:flex;gap:8px;margin-top:12px">' +
+              '<button type="button" class="btn btn-primary" id="printCardBtn">' + ICONS.print + ' Print Takeaway Card</button>' +
+              '<button type="button" class="btn" id="restartBtn">Restart lab</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderChrome() {
+        var pills = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          var cls = 'step-pill';
+          if (state.visited[String(i)]) cls += ' visited';
+          if (state.completed[String(i)]) cls += ' done';
+          pills += '<button type="button" class="' + cls + '" data-step="' + i + '" ' + (state.step === i ? 'aria-current="step"' : '') + '>0' + i + '</button>';
+        }
+        document.getElementById('stepPills').innerHTML = pills;
+        document.getElementById('stepCounter').textContent = 'Step ' + state.step + ' of ' + TOTAL_STEPS;
+        document.getElementById('prevBtn').disabled = state.step <= 1;
+        document.getElementById('nextSlot').innerHTML = state.step < TOTAL_STEPS
+          ? '<button type="button" class="btn btn-primary" id="nextBtn">Next step ' + ICONS.arrowRight + '</button>'
+          : '<button type="button" class="btn btn-primary" id="finishBtn">' + ICONS.check + ' Complete</button>';
+      }
+
+      function renderAll() { applyTheme(); renderChrome(); renderStage(); renderStepPane(); }
+
+      function goToStep(n) {
+        if (n < 1 || n > TOTAL_STEPS) return;
+        state.step = n; state.visited[String(n)] = true; saveState();
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('step', String(n));
+          history.replaceState(null, '', url.toString());
+        } catch (e) {}
+        renderAll();
+      }
+
+      document.getElementById('brandIcon').innerHTML = ICONS.layers;
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState(); applyTheme();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        var btn = document.getElementById('resetBtn');
+        if (!resetConfirmPending) {
+          resetConfirmPending = true; btn.textContent = 'Confirm Reset'; btn.classList.add('btn-danger');
+          resetTimer = setTimeout(function () { resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger'); }, 3000);
+        } else {
+          clearTimeout(resetTimer); resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger');
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1);
+        }
+      });
+
+      document.getElementById('stepPills').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-step]');
+        if (b) goToStep(parseInt(b.getAttribute('data-step'), 10));
+      });
+      document.getElementById('prevBtn').addEventListener('click', function () { goToStep(state.step - 1); });
+      document.getElementById('nextSlot').addEventListener('click', function (e) {
+        if (e.target.closest('#nextBtn')) goToStep(state.step + 1);
+        if (e.target.closest('#finishBtn')) { markStepDone(6); renderAll(); }
+      });
+
+      document.getElementById('stepBody').addEventListener('click', function (e) {
+        var s1 = e.target.closest('[data-s1]');
+        if (s1) {
+          state.s1View = s1.getAttribute('data-s1');
+          state.s1Seen[state.s1View] = true;
+          saveState(); renderAll(); return;
+        }
+        var obs1 = e.target.closest('[data-obs1]');
+        if (obs1) {
+          state.obs1Pick = obs1.getAttribute('data-obs1');
+          if (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok) markStepDone(1);
+          saveState(); renderAll(); return;
+        }
+        var p2 = e.target.closest('[data-pred2]');
+        if (p2) {
+          state.pred2Pick = p2.getAttribute('data-pred2');
+          if (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok) markStepDone(2);
+          saveState(); renderAll(); return;
+        }
+        var s3 = e.target.closest('[data-s3]');
+        if (s3) {
+          state.s3Pay = s3.getAttribute('data-s3');
+          state.s3Seen[state.s3Pay] = true;
+          saveState(); renderAll(); return;
+        }
+        var obs3 = e.target.closest('[data-obs3]');
+        if (obs3) {
+          state.obs3Pick = obs3.getAttribute('data-obs3');
+          if (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok) markStepDone(3);
+          saveState(); renderAll(); return;
+        }
+        var r4 = e.target.closest('[data-r4]');
+        if (r4) {
+          var rid = r4.getAttribute('data-r4');
+          state.s4Picks[rid] = !state.s4Picks[rid];
+          saveState(); renderAll(); return;
+        }
+        if (e.target.closest('#tokMetric')) { state.sqlMetric = (state.sqlMetric + 1) % SQL_METRICS.length; saveState(); renderAll(); return; }
+        if (e.target.closest('#tokTax')) { state.sqlTax = (state.sqlTax + 1) % SQL_TAX.length; saveState(); renderAll(); return; }
+        if (e.target.closest('#tokStatus')) { state.sqlStatus = (state.sqlStatus + 1) % SQL_STATUS.length; saveState(); renderAll(); return; }
+        var tr = e.target.closest('[data-tr]');
+        if (tr) {
+          state.transferPick = tr.getAttribute('data-tr');
+          if (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok) markStepDone(6);
+          saveState(); renderAll(); return;
+        }
+        if (e.target.closest('#printCardBtn')) { window.print(); return; }
+        if (e.target.closest('#restartBtn')) {
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1); return;
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var tg = e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.target.isContentEditable) return;
+        if (e.key === 'ArrowRight' && state.step < TOTAL_STEPS) goToStep(state.step + 1);
+        if (e.key === 'ArrowLeft' && state.step > 1) goToStep(state.step - 1);
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

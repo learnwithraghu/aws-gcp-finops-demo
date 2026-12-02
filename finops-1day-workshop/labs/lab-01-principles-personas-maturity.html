@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 01: Principles, Personas &amp; Maturity — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+    .iso-clickable { cursor: pointer; transition: opacity 0.2s ease; }
+    .iso-clickable:hover { opacity: 0.92; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    .conflict-card {
+      padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); margin-bottom: 10px; display: grid; gap: 8px;
+    }
+    .conflict-title { font-size: 13px; font-weight: 650; }
+    .sub-label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Principles, Personas &amp; Maturity</div>
+          <div class="phase-tag">Block 1 · Lab 01 · Foundation</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">FINOPS FRAMEWORK</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="disclaimer">Simulated prices and maturity metrics are realistic educational baselines (USD), not live provider quotes.</p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-01-principles-personas-maturity';
+      var TOTAL_STEPS = 6;
+      var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+      var ICONS = {
+        users: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      var CONFLICTS = [
+        {
+          id: 'c1',
+          title: '1. Teams buy fragmented per-account RIs with 30% unused overlap',
+          owners: ['Engineering', 'FinOps + Procurement', 'Product'],
+          actions: ['Centralize SP/CUD buys', 'Disable all commitments', 'Freeze deploys'],
+          winOwner: 'FinOps + Procurement',
+          winAction: 'Centralize SP/CUD buys'
+        },
+        {
+          id: 'c2',
+          title: '2. Dev clusters sit idle nights & weekends burning $18,000/mo',
+          owners: ['Engineering', 'Procurement', 'Finance'],
+          actions: ['Automate sleep schedules', 'Wait for annual audit', 'Charge flat penalty'],
+          winOwner: 'Engineering',
+          winAction: 'Automate sleep schedules'
+        },
+        {
+          id: 'c3',
+          title: '3. Monthly cloud bill jumped +35% right after a profitable product launch',
+          owners: ['Product + Finance', 'Security', 'Procurement'],
+          actions: ['Cut production nodes 35%', 'Check unit cost & margin', 'Block new signups'],
+          winOwner: 'Product + Finance',
+          winAction: 'Check unit cost & margin'
+        },
+        {
+          id: 'c4',
+          title: '4. Teams discover a runaway query leak 28 days later on the monthly PDF',
+          owners: ['FinOps + Engineering', 'Executive', 'Procurement'],
+          actions: ['Publish daily cost telemetry', 'Send quarterly spreadsheets', 'Remove team tags'],
+          winOwner: 'FinOps + Engineering',
+          winAction: 'Publish daily cost telemetry'
+        }
+      ];
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { window.localStorage.removeItem(k); } catch (_) {} }
+
+      function loadState() {
+        var def = { lastStep: 1, visitedSteps: [1], completedSteps: {}, predictions: {}, challengePassed: false, hintsUsed: 0, completedAt: null };
+        var raw = safeGet('finops-lab:' + LESSON_ID);
+        if (!raw) return def;
+        try { return Object.assign(def, JSON.parse(raw)); } catch (_) { return def; }
+      }
+
+      var state = loadState();
+      var ui = {
+        step: 1,
+        s1Mode: 'siloed',
+        s1Visited: { siloed: true },
+        s3Stage: 'crawl',
+        s3Visited: { crawl: true },
+        ch: {
+          c1: { owner: 'Engineering', action: 'Freeze deploys' },
+          c2: { owner: 'Finance', action: 'Wait for annual audit' },
+          c3: { owner: 'Procurement', action: 'Cut production nodes 35%' },
+          c4: { owner: 'Executive', action: 'Send quarterly spreadsheets' }
+        },
+        chRan: false
+      };
+
+      function getInitialStep() {
+        var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
+        if (!isNaN(q) && q >= 1 && q <= TOTAL_STEPS) return q;
+        return (state.lastStep >= 1 && state.lastStep <= TOTAL_STEPS) ? state.lastStep : 1;
+      }
+      function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
+      function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#0B1020' : '#F4F6FA');
+        document.getElementById('themeToggle').innerHTML = (t === 'dark' ? ICONS.sun + ' Light' : ICONS.moon + ' Dark');
+      }
+      var theme = safeGet('finops-lab:theme') || 'dark';
+      applyTheme(theme);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        safeSet('finops-lab:theme', theme);
+        applyTheme(theme);
+      });
+      document.getElementById('brandIcon').innerHTML = ICONS.users;
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol, extraAttrs) {
+        if (h <= 0) return '';
+        var p = {
+          bf: [cx, baseY + ry], br: [cx + rx, baseY], bb: [cx, baseY - ry], bl: [cx - rx, baseY],
+          tf: [cx, baseY + ry - h], tr: [cx + rx, baseY - h], tb: [cx, baseY - ry - h], tl: [cx - rx, baseY - h]
+        };
+        function pts(arr) { return arr.map(function (pt) { return pt[0] + ',' + pt[1]; }).join(' '); }
+        return '<g ' + (extraAttrs || '') + '>' +
+          '<polygon points="' + pts([p.bl, p.bf, p.tf, p.tl]) + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.bf, p.br, p.tr, p.tf]) + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.tb, p.tr, p.tf, p.tl]) + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+        '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = Boolean(state.completedSteps[String(stepNum)]);
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + ICONS.target + ' Step Task</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p>' +
+        '</div>';
+      }
+
+      function goToStep(n) {
+        var next = Math.max(1, Math.min(TOTAL_STEPS, n));
+        ui.step = next; state.lastStep = next;
+        if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
+        saveState();
+        try { window.history.replaceState(null, '', '?step=' + next + window.location.hash); } catch (_) {}
+        render();
+      }
+
+      function renderChrome() {
+        var pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          (function (stepNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'step-pill';
+            if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
+            if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
+            if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
+            btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+            btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
+            btn.addEventListener('click', function () { goToStep(stepNum); });
+            pills.appendChild(btn);
+          })(i);
+        }
+        document.getElementById('prevBtn').disabled = ui.step <= 1;
+        document.getElementById('stepCounter').textContent = 'Step ' + ui.step + ' of ' + TOTAL_STEPS;
+        var nextSlot = document.getElementById('nextSlot');
+        nextSlot.innerHTML = '';
+        if (ui.step < TOTAL_STEPS) {
+          var nb = document.createElement('button');
+          nb.type = 'button'; nb.className = 'btn btn-primary'; nb.textContent = 'Next step';
+          nb.addEventListener('click', function () { goToStep(ui.step + 1); });
+          nextSlot.appendChild(nb);
+        } else {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn btn-primary'; rb.textContent = 'Restart lab';
+          rb.addEventListener('click', function () { goToStep(1); });
+          nextSlot.appendChild(rb);
+        }
+      }
+
+      /* STEP 1: Stakeholder Collaboration Model + Observation Check */
+      function renderStep1() {
+        var collab = ui.s1Mode === 'finops';
+        var visitedBoth = Boolean(ui.s1Visited.siloed && ui.s1Visited.finops);
+        var spend = collab ? 74000 : 100000;
+        var esr = collab ? '26%' : '4%';
+
+        document.getElementById('stageTitle').innerHTML = ICONS.users + ' Isometric Core Persona Topology';
+        document.getElementById('stageTag').textContent = collab ? 'FINOPS COLLABORATIVE' : 'SILOED CLOUD';
+
+        var nodes = [
+          { name: 'Engineering', role: collab ? 'Owns Usage & Arch' : 'Deploys blind', cx: 120, cy: 135, col: '#3B82F6', top: '#93C5FD', r: '#1D4ED8' },
+          { name: 'Finance', role: collab ? 'Forecasts & GL' : 'Chases monthly PDF', cx: 560, cy: 135, col: '#F59E0B', top: '#FCD34D', r: '#B45309' },
+          { name: 'Product', role: collab ? 'Unit Cost / Margin' : 'Ignores infra cost', cx: 120, cy: 265, col: '#10B981', top: '#6EE7B7', r: '#047857' },
+          { name: 'Procurement', role: collab ? 'Central Rates & Deals' : 'Buys ad-hoc', cx: 560, cy: 265, col: '#8B5CF6', top: '#C4B5FD', r: '#6D28D9' }
+        ];
+
+        var links = '';
+        nodes.forEach(function (n) {
+          if (collab) {
+            links += '<path class="conduit-flow" d="M ' + n.cx + ' ' + (n.cy - 20) + ' L 340 190" fill="none" stroke="var(--savings)" stroke-width="2.5"/>';
+          } else {
+            links += '<path d="M ' + n.cx + ' ' + (n.cy - 20) + ' L 340 190" fill="none" stroke="var(--waste)" stroke-dasharray="4 4" stroke-width="1.5" opacity="0.45"/>';
+          }
+        });
+
+        var hub = isoBox(340, 200, 44, 20, collab ? 54 : 24, collab ? '#6EE7B7' : '#FDA4AF', collab ? '#10B981' : '#E11D48', collab ? '#047857' : '#BE123C', '#0F172A') +
+          '<text x="340" y="238" font-size="12.5" font-weight="700" text-anchor="middle" fill="' + (collab ? 'var(--savings)' : 'var(--waste)') + '">' + (collab ? 'FinOps Hub: Central Rates + Enablement' : 'No Central FinOps Hub') + '</text>';
+
+        var nodeSvg = '';
+        nodes.forEach(function (n) {
+          nodeSvg += isoBox(n.cx, n.cy, 28, 13, 38, n.top, n.col, n.r, '#0F172A');
+          nodeSvg += '<text x="' + n.cx + '" y="' + (n.cy + 26) + '" font-size="12" font-weight="700" text-anchor="middle" fill="var(--text)">' + n.name + '</text>';
+          nodeSvg += '<text x="' + n.cx + '" y="' + (n.cy + 42) + '" font-size="11" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">' + n.role + '</text>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Monthly Cloud Spend</div><div class="kpi-val num ' + (collab ? 'savings' : 'waste') + '">' + fmtUSD0.format(spend) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Effective Savings Rate</div><div class="kpi-val num ' + (collab ? 'savings' : 'warn') + '">' + esr + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Feedback Latency</div><div class="kpi-val num">' + (collab ? 'Near real-time' : '30 days') + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 320" role="img" aria-label="Isometric FinOps core personas connected to central FinOps hub">' +
+              links + hub + nodeSvg +
+            '</svg>' +
+          '</div>';
+
+        var obs1 = state.predictions.step1;
+        var obsOpts = [
+          { id: 'a', text: 'A central FinOps Hub coordinates rates while Engineering owns usage and architecture.' },
+          { id: 'b', text: 'Procurement writes production Terraform code while Engineering handles monthly GL billing.' },
+          { id: 'c', text: 'Finance blocks every cloud deployment manually while Product negotiates vendor discounts.' },
+          { id: 'd', text: 'All personas stay disconnected and wait thirty days for monthly invoice reports.' }
+        ];
+        var obsHtml = '';
+        if (visitedBoth) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Looking at the isometric hub and persona labels in Collaborative Mode, how does accountability divide?</p>' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs1) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs1.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
+                ? '<strong>Observed accurately!</strong> That is the core FinOps Principle: <em>A centralized team drives FinOps (and rate optimization), while everyone takes ownership of their cloud usage.</em>'
+                : '<strong>Re-check the stage labels:</strong> Toggle FinOps Collaborative Mode and read the labels beneath Engineering, Procurement, and the central Hub.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">From Siloed Cloud Spend to Shared Accountability</h2>' +
+          taskBannerHtml(1, '1) Switch between <strong>Siloed Cloud</strong> and <strong>FinOps Collaborative Model</strong>, then 2) Answer the visual observation check below.') +
+          '<p class="step-copy">FinOps is a cultural practice—not a Finance policing function. Engineering, Finance, Product, and Procurement collaborate through near-real-time cost data.</p>' +
+          '<div class="action-panel"><div class="seg-group" id="s1Btns">' +
+            '<button type="button" class="seg-btn" data-m="siloed" aria-pressed="' + (ui.s1Mode === 'siloed') + '">Siloed Cloud</button>' +
+            '<button type="button" class="seg-btn" data-m="finops" aria-pressed="' + (ui.s1Mode === 'finops') + '">FinOps Collaborative Model</button>' +
+          '</div></div>' +
+          obsHtml;
+
+        document.getElementById('s1Btns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-m]'); if (!b) return;
+          ui.s1Mode = b.dataset.m; ui.s1Visited[ui.s1Mode] = true; renderStep1();
+        });
+        var obsWrap = document.getElementById('obs1Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
+            else saveState();
+            renderChrome(); renderStep1();
+          });
+        }
+      }
+
+      /* STEP 2: Predict Before Reveal #1 — Manual Gate Anti-Pattern */
+      function renderStep2() {
+        var pred = state.predictions.step2;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Governance: Manual Gate vs. Shift-Left Guardrail';
+        document.getElementById('stageTag').textContent = revealed ? 'VELOCITY CHECK' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 235" role="img" aria-label="Isometric comparison showing manual approval queue crushing velocity vs automated FinOps guardrails">' +
+              isoBox(190, 185, 44, 18, revealed ? 26 : 60, revealed ? '#FDA4AF' : '#334155', revealed ? '#E11D48' : '#1E293B', revealed ? '#BE123C' : '#0F172A', '#0F172A') +
+              '<text x="190" y="218" font-size="12" font-weight="700" text-anchor="middle" fill="' + (revealed ? 'var(--waste)' : 'var(--text-muted)') + '">' + (revealed ? 'Manual Finance Ticket: 38% Velocity' : 'Manual Approval Gate') + '</text>' +
+              isoBox(490, 185, 44, 18, revealed ? 128 : 60, revealed ? '#6EE7B7' : '#334155', revealed ? '#10B981' : '#1E293B', revealed ? '#047857' : '#0F172A', '#0F172A') +
+              '<text x="490" y="218" font-size="12" font-weight="700" text-anchor="middle" fill="' + (revealed ? 'var(--savings)' : 'var(--text-muted)') + '">' + (revealed ? 'Automated CI Cost Check: 92% Velocity' : 'Shift-Left Enablement') + '</text>' +
+              (!revealed ? '<text x="340" y="88" font-size="14" text-anchor="middle" fill="var(--text-muted)">Predict the effect of requiring manual Finance sign-off on every deploy</text>' : '') +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'Teams collaborate smoothly while engineering deployment speed increases across every service.' },
+          { id: 'b', text: 'Deployment velocity collapses and engineers work around Finance, breaking FinOps principles.' },
+          { id: 'c', text: 'Cloud providers automatically freeze all unused accounts until Finance signs every ticket.' },
+          { id: 'd', text: 'Unit economics improve immediately because Finance audits every single code commit.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">The Manual Approval Gate Trap</h2>' +
+          taskBannerHtml(2, 'Predict what happens when Finance blocks all Terraform PRs pending manual approval.') +
+          '<p class="step-copy">After a surprise cloud spike, a VP orders: <em>&ldquo;Require Finance sign-off on every new cloud resource.&rdquo;</em> What happens next?</p>' +
+          '<div class="options-list" id="pred2Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Spot on.</strong> FinOps exists to <em>accelerate</em> business value, not create ticket bottlenecks. Replace manual gates with automated CI cost estimates, budget alerts, and policy guardrails.'
+              : '<strong>FinOps enables velocity.</strong> Manual approval gates turn FinOps into a bottleneck, triggering shadow workarounds instead of cost-conscious engineering.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred2Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step2 = { choice: c, correct: c === 'b' };
+          markStepDone(2); renderChrome(); renderStep2();
+        });
+      }
+
+      /* STEP 3: Crawl-Walk-Run Maturity Staircase + Observation Check */
+      function renderStep3() {
+        var stages = {
+          crawl: { name: 'Crawl', alloc: '50%', forecast: '±20%', cov: '< 50%', h: 48, cx: 150, desc: 'Basic reporting, manual tagging cleanup, simple budgets, and showback visibility.' },
+          walk: { name: 'Walk', alloc: '80%', forecast: '±15%', cov: '65–75%', h: 96, cx: 340, desc: 'Automated policies, capability KPIs, anomaly workflows, and commitment planning.' },
+          run: { name: 'Run', alloc: '90%+', forecast: '±12%', cov: '80%+', h: 146, cx: 530, desc: 'Automated rightsizing/CI guardrails, unit economics, and chargeback at scale.' }
+        };
+        var cur = stages[ui.s3Stage];
+        var visitedAll = Boolean(ui.s3Visited.crawl && ui.s3Visited.walk && ui.s3Visited.run);
+
+        document.getElementById('stageTitle').innerHTML = ICONS.users + ' Isometric Crawl &rarr; Walk &rarr; Run Staircase';
+        document.getElementById('stageTag').textContent = cur.name.toUpperCase();
+
+        var svgStairs = '';
+        ['crawl', 'walk', 'run'].forEach(function (k) {
+          var st = stages[k];
+          var act = ui.s3Stage === k;
+          var top = act ? '#6EE7B7' : '#93C5FD';
+          var left = act ? '#10B981' : '#3B82F6';
+          var right = act ? '#047857' : '#1D4ED8';
+          svgStairs += '<g class="iso-clickable" role="button" tabindex="0" data-st="' + k + '" aria-label="Inspect ' + st.name + ' maturity" opacity="' + (act ? '1' : '0.65') + '">';
+          svgStairs += isoBox(st.cx, 235, 52, 22, st.h, top, left, right, act ? '#FFFFFF' : '#0F172A');
+          svgStairs += '<text x="' + st.cx + '" y="' + (235 - st.h - 32) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (act ? 'var(--savings)' : 'var(--text)') + '">' + st.name + (ui.s3Visited[k] ? ' ✓' : '') + '</text>';
+          svgStairs += '<text x="' + st.cx + '" y="268" font-size="11.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">Alloc ' + st.alloc + ' · Var ' + st.forecast + '</text>';
+          svgStairs += '</g>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Allocation Target</div><div class="kpi-val num savings">' + cur.alloc + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Forecast Variance</div><div class="kpi-val num accent">' + cur.forecast + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Commitment Coverage</div><div class="kpi-val num warn">' + cur.cov + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 285" role="img" aria-label="Isometric staircase comparing Crawl, Walk, and Run FinOps maturity targets">' +
+              '<text x="340" y="24" font-size="12" text-anchor="middle" fill="var(--text-muted)">Click any isometric maturity platform to inspect targets</text>' +
+              svgStairs +
+            '</svg>' +
+          '</div>';
+
+        var obs3 = state.predictions.step3;
+        var obsOpts = [
+          { id: 'a', text: 'Allocation rises from 50% to 90%+ while forecast variance tightens from ±20% to ±12%.' },
+          { id: 'b', text: 'Allocation drops from 90% to 50% while forecast variance widens from ±12% to ±20%.' },
+          { id: 'c', text: 'Commitment coverage stays fixed below 50% across Crawl, Walk, and Run maturity.' },
+          { id: 'd', text: 'Forecast variance widens to ±30% in Run maturity as cloud automation increases.' }
+        ];
+        var obsHtml = '';
+        if (visitedAll) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Looking across the Crawl, Walk, and Run isometric platforms, how do Allocation and Forecast Variance progress?</p>' +
+            '<div class="options-list" id="obs3Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs3) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs3.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs3 ? '<div class="feedback-box ' + (obs3.correct ? 'ok' : 'err') + '">' +
+              (obs3.correct
+                ? '<strong>Observed accurately!</strong> FinOps teams iterate capabilities from Crawl (50% tagged, ±20% variance) to Run (90%+ tagged, ±12% variance) without waiting to be Run everywhere at once.'
+                : '<strong>Re-check the stage KPIs:</strong> Click Crawl, Walk, and Run and compare Allocation Target and Forecast Variance.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Crawl, Walk, Run Maturity Model</h2>' +
+          taskBannerHtml(3, '1) Inspect all 3 maturity stages (Crawl, Walk, Run) on the staircase, then 2) Answer the visual observation check.') +
+          '<p class="step-copy">' + cur.desc + '</p>' +
+          '<div class="action-panel"><div class="seg-group" id="stBtns">' +
+            '<button type="button" class="seg-btn" data-st="crawl" aria-pressed="' + (ui.s3Stage === 'crawl') + '">Crawl ' + (ui.s3Visited.crawl ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-st="walk" aria-pressed="' + (ui.s3Stage === 'walk') + '">Walk ' + (ui.s3Visited.walk ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-st="run" aria-pressed="' + (ui.s3Stage === 'run') + '">Run ' + (ui.s3Visited.run ? '✓' : '') + '</button>' +
+          '</div></div>' +
+          obsHtml;
+
+        function setStage(k) { ui.s3Stage = k; ui.s3Visited[k] = true; renderStep3(); }
+        document.getElementById('stBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-st]'); if (b) setStage(b.dataset.st);
+        });
+        document.querySelectorAll('[data-st].iso-clickable').forEach(function (g) {
+          g.addEventListener('click', function () { setStage(g.dataset.st); });
+          g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStage(g.dataset.st); } });
+        });
+        var obsWrap = document.getElementById('obs3Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step3 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(3);
+            else saveState();
+            renderChrome(); renderStep3();
+          });
+        }
+      }
+
+      /* STEP 4: Predict Before Reveal #2 — Core vs. Allied Personas */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Core vs. Allied FinOps Personas';
+        document.getElementById('stageTag').textContent = revealed ? 'PERSONA MAP' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 235" role="img" aria-label="Core FinOps personas compared with Allied disciplines">' +
+              isoBox(190, 185, 50, 22, 96, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+              '<text x="190" y="64" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">Core Personas</text>' +
+              '<text x="190" y="220" font-size="11.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">Eng · Finance · Product · Exec · Procure</text>' +
+              isoBox(490, 185, 50, 22, revealed ? 96 : 45, revealed ? '#6EE7B7' : '#334155', revealed ? '#10B981' : '#1E293B', revealed ? '#047857' : '#0F172A', '#0F172A') +
+              '<text x="490" y="' + (revealed ? 64 : 118) + '" font-size="13" font-weight="700" text-anchor="middle" fill="' + (revealed ? 'var(--savings)' : 'var(--text-muted)') + '">' + (revealed ? 'Allied Personas' : '?') + '</text>' +
+              '<text x="490" y="220" font-size="11.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">' + (revealed ? 'Security · ITAM · ITFM · ITSM · Sustainability' : 'Adjacent Framework Teams') + '</text>' +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'Procurement and Finance are Allied Personas who only review carbon sustainability metrics.' },
+          { id: 'b', text: 'ITAM, Security, and Sustainability are Allied Personas partnering on intersecting capabilities.' },
+          { id: 'c', text: 'Engineering is an Allied Persona excluded from daily FinOps decision-making loops.' },
+          { id: 'd', text: 'Product Owners are Allied Personas responsible solely for software asset license audits.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">Core vs. Allied FinOps Personas</h2>' +
+          taskBannerHtml(4, 'Identify which groups belong to Allied Personas in the FinOps Framework.') +
+          '<p class="step-copy">The FinOps Framework distinguishes <strong>Core Personas</strong> (practicing daily FinOps) from <strong>Allied Personas</strong> (intersecting disciplines). Which statement is accurate?</p>' +
+          '<div class="options-list" id="pred4Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Exactly right.</strong> Core Personas are Practitioners, Engineering, Finance, Procurement, Product, and Leadership. Allied Personas include Security, ITAM, ITFM, ITSM, and Sustainability.'
+              : '<strong>Check the distinction:</strong> Engineering, Finance, Procurement, Product, and Leadership are <em>Core</em>; Security, ITAM, ITFM, ITSM, and Sustainability are <em>Allied</em>.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred4Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step4 = { choice: c, correct: c === 'b' };
+          markStepDone(4); renderChrome(); renderStep4();
+        });
+      }
+
+      /* STEP 5: Hardening Challenge — Cross-Team Conflict Triage */
+      function evalStep5() {
+        var score = 0;
+        var issues = [];
+        CONFLICTS.forEach(function (c, idx) {
+          var pick = ui.ch[c.id];
+          var ok = pick.owner === c.winOwner && pick.action === c.winAction;
+          if (ok) score++;
+          else issues.push('Conflict ' + (idx + 1) + ' needs ' + c.winOwner + ' + "' + c.winAction + '".');
+        });
+        return { score: score, issues: issues, pass: score === 4 };
+      }
+
+      function renderStep5() {
+        var res = evalStep5();
+        document.getElementById('stageTitle').innerHTML = ICONS.users + ' Isometric FinOps Alignment Score';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : (res.score + ' / 4 ALIGNED');
+
+        var towers = '';
+        CONFLICTS.forEach(function (c, idx) {
+          var cx = 105 + idx * 155;
+          var pick = ui.ch[c.id];
+          var ok = pick.owner === c.winOwner && pick.action === c.winAction;
+          var h = ok ? 120 : 42;
+          towers += isoBox(cx, 195, 34, 15, h, ok ? '#6EE7B7' : '#FDA4AF', ok ? '#10B981' : '#E11D48', ok ? '#047857' : '#BE123C', '#0F172A');
+          towers += '<text x="' + cx + '" y="' + (195 - h - 24) + '" font-size="11.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (ok ? 'var(--savings)' : 'var(--waste)') + '">' + (ok ? 'ALIGNED' : 'SILOED') + '</text>';
+          towers += '<text x="' + cx + '" y="226" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">Conflict ' + (idx + 1) + '</text>';
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Aligned Scenarios</div><div class="kpi-val num ' + (res.pass ? 'savings' : 'warn') + '">' + res.score + ' / 4</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Target</div><div class="kpi-val num savings">4 / 4 Aligned</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 245" role="img" aria-label="Four isometric conflict alignment towers">' + towers + '</svg>' +
+          '</div>';
+
+        var cardsHtml = CONFLICTS.map(function (c) {
+          var pick = ui.ch[c.id];
+          return '<div class="conflict-card">' +
+            '<div class="conflict-title">' + c.title + '</div>' +
+            '<div class="sub-label">Primary Owner</div>' +
+            '<div class="seg-group">' +
+              c.owners.map(function (ow) {
+                return '<button type="button" class="seg-btn" data-cid="' + c.id + '" data-kind="owner" data-val="' + ow + '" aria-pressed="' + (pick.owner === ow) + '">' + ow + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="sub-label">FinOps-Aligned Action</div>' +
+            '<div class="seg-group">' +
+              c.actions.map(function (ac) {
+                return '<button type="button" class="seg-btn" data-cid="' + c.id + '" data-kind="action" data-val="' + ac + '" aria-pressed="' + (pick.action === ac) + '">' + ac + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        var fb = '';
+        if (ui.chRan) {
+          fb = res.pass
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Every conflict aligns with FinOps Principles: centralized rate optimization, distributed usage ownership, unit economics for growth, and fast cost telemetry.</div>'
+            : '<div class="feedback-box err"><strong>Misaligned items:</strong> ' + res.issues.join(' ') + '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge challenge">Hardening Challenge</span>' +
+          '<h2 class="step-h2">Resolve 4 Cross-Team FinOps Conflicts</h2>' +
+          taskBannerHtml(5, 'Assign the right <strong>Primary Owner</strong> and <strong>FinOps-Aligned Action</strong> for all 4 scenarios until all 4 isometric towers turn emerald, then click <strong>Verify alignment</strong>.') +
+          cardsHtml +
+          '<button type="button" class="btn btn-primary" id="verifyBtn" style="margin-bottom:14px;">Verify alignment</button>' +
+          '<div aria-live="polite">' + fb + '</div>' +
+          '<div class="hints-wrap">' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Centralize commitment purchasing, keep engineering in charge of scheduling/usage, judge spend jumps via unit margin, and shrink feedback latency.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Never freeze deploys or cut production blindly on a profitable launch (#3). Match #1 to FinOps + Procurement and #2 to Engineering.</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>1: FinOps + Procurement + Centralize SP/CUD buys; 2: Engineering + Automate sleep schedules; 3: Product + Finance + Check unit cost &amp; margin; 4: FinOps + Engineering + Publish daily cost telemetry.</p></details>' +
+          '</div>';
+
+        document.querySelectorAll('button[data-cid]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            ui.ch[b.dataset.cid][b.dataset.kind] = b.dataset.val;
+            ui.chRan = false;
+            renderStep5();
+          });
+        });
+        document.getElementById('verifyBtn').addEventListener('click', function () {
+          ui.chRan = true;
+          var check = evalStep5();
+          if (check.pass) {
+            state.challengePassed = true;
+            state.completedAt = new Date().toISOString();
+            markStepDone(5);
+          }
+          renderChrome(); renderStep5();
+        });
+        document.querySelectorAll('.hints-wrap details').forEach(function (d) {
+          d.addEventListener('toggle', function () {
+            if (d.open) {
+              var t = Number(d.dataset.tier);
+              if (t > state.hintsUsed) { state.hintsUsed = t; saveState(); }
+            }
+          });
+        });
+      }
+
+      /* STEP 6: Transfer Check & Printable Takeaway Card */
+      function renderStep6() {
+        var pred = state.predictions.step6;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 01 Takeaway Reference Card';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="takeaway-card">' +
+            '<h3>Mental Model: Central Enablement + Distributed Ownership</h3>' +
+            '<ul>' +
+              '<li><strong>6 Core Principles</strong>: Collaborate across teams; business value drives decisions; everyone owns usage; accessible &amp; timely data; centralized FinOps team; leverage variable cloud cost.</li>' +
+              '<li><strong>Core vs. Allied Personas</strong>: Core = Practitioners, Eng, Finance, Product, Procurement, Execs; Allied = Security, ITAM, ITFM, ITSM, Sustainability.</li>' +
+              '<li><strong>Crawl &rarr; Walk &rarr; Run</strong>: Progress iteratively per capability (Allocation 50% &rarr; 90%+, Variance ±20% &rarr; ±12%).</li>' +
+              '<li><strong>No manual ticket walls</strong>: Enable engineering speed with automated telemetry and guardrails.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
+        document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
+
+        var opts = [
+          { id: 'a', text: 'Keep a small central FinOps team for enablement and rate strategy while embedding ownership into product squads.' },
+          { id: 'b', text: 'Hire fifty central FinOps approvers to manually review every single cloud pull request before deployment.' },
+          { id: 'c', text: 'Transfer all AWS and GCP architectural rightsizing decisions exclusively to corporate Procurement.' },
+          { id: 'd', text: 'Wait until every cloud account hits Run maturity across all twenty-two capabilities before starting showback.' }
+        ];
+
+        var html =
+          '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
+          '<h2 class="step-h2">Scaling FinOps From Crawl to Run</h2>' +
+          taskBannerHtml(6, 'Select the scalable org model for a fast-growing cloud team and print your takeaway card.') +
+          '<p class="step-copy">Your organization doubled from 50 to 400 engineers. How should the FinOps team scale without slowing delivery?</p>' +
+          '<div class="options-list" id="transferOpts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'a') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>True FinOps scaling.</strong> A lean central FinOps team enables tools, rates, and standards while product squads own their daily usage.'
+              : '<strong>Avoid bottlenecks.</strong> Central FinOps never scales by hiring manual gatekeepers or taking architecture control away from engineering.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('transferOpts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step6 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(6);
+          renderChrome(); renderStep6();
+        });
+      }
+
+      function render() {
+        renderChrome();
+        if (ui.step === 1) renderStep1();
+        else if (ui.step === 2) renderStep2();
+        else if (ui.step === 3) renderStep3();
+        else if (ui.step === 4) renderStep4();
+        else if (ui.step === 5) renderStep5();
+        else renderStep6();
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (ui.step > 1) goToStep(ui.step - 1);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
+        else if (e.key === 'ArrowRight' && ui.step < TOTAL_STEPS) goToStep(ui.step + 1);
+      });
+
+      var resetArmed = false, resetTimer = null;
+      var resetBtn = document.getElementById('resetBtn');
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = 'Confirm reset'; resetBtn.classList.add('btn-danger');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+          }, 4000);
+          return;
+        }
+        window.clearTimeout(resetTimer);
+        resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+        safeDel('finops-lab:' + LESSON_ID);
+        state = loadState();
+        ui.s1Mode = 'siloed'; ui.s1Visited = { siloed: true };
+        ui.s3Stage = 'crawl'; ui.s3Visited = { crawl: true };
+        ui.ch = {
+          c1: { owner: 'Engineering', action: 'Freeze deploys' },
+          c2: { owner: 'Finance', action: 'Wait for annual audit' },
+          c3: { owner: 'Procurement', action: 'Cut production nodes 35%' },
+          c4: { owner: 'Executive', action: 'Send quarterly spreadsheets' }
+        };
+        ui.chRan = false;
+        goToStep(1);
+      });
+
+      ui.step = getInitialStep();
+      if (state.visitedSteps.indexOf(ui.step) === -1) { state.visitedSteps.push(ui.step); saveState(); }
+      render();
+    })();
+  </script>
+</body>
+</html>
