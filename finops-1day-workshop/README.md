@@ -24,8 +24,8 @@ Every lab is a **100% standalone, zero-CDN, single-page HTML file** with 2.5D is
 | `13:40–14:05` | **25m** | **Lab 08**: [Iron Triangle & Business Case](./labs/lab-08-iron-triangle-business-case.html) | Sec 6: *Iron Triangle + 3-Step Business Case* | **Ready** | [Guide 08](./instructor-guides/guide-08-iron-triangle-business-case.md) |
 | `14:05–14:35` | **30m** | **Lab 09** *(Tough Topic)*: [Cloud Forecasting & Variance](./labs/lab-09-cloud-forecasting-variance.html) | Sec 6: *Cloud Forecasting Challenges* | **Ready** | [Guide 09](./instructor-guides/guide-09-cloud-forecasting-variance.md) |
 | `14:35–14:50` | 15m | *Afternoon Break* | — | — | — |
-| `14:50–15:20` | **30m** | **Lab 10** *(Tough Topic 3A)*: `lab-10-commitments-waterline-basics.html` | Sec 6: *Commitment Discounts, SPs & GCP CUDs* | Planned (Wave 4) | `guide-10` |
-| `15:20–15:55` | **35m** | **Lab 11** *(Tough Topic 3B + Capstone)*: `lab-11-commitments-portfolio-strategy.html` | Sec 6: *Rate Optimization & Commitment Strategy* | Planned (Wave 4) | `guide-11` |
+| `14:50–15:20` | **30m** | **Lab 10** *(Tough Topic 3A)*: [Commitments & Waterline Basics](./labs/lab-10-commitments-waterline-basics.html) | Sec 6: *Commitment Discounts, SPs & GCP CUDs* | **Ready** | [Guide 10](./instructor-guides/guide-10-commitments-waterline-basics.md) |
+| `15:20–15:55` | **35m** | **Lab 11** *(Tough Topic 3B + Capstone)*: [Commitment Portfolio Strategy (Capstone)](./labs/lab-11-commitments-portfolio-strategy.html) | Sec 6: *Rate Optimization & Commitment Strategy* | **Ready** | [Guide 11](./instructor-guides/guide-11-commitments-portfolio-strategy.md) |
 | `15:55–16:30` | 35m | **FOCP Exam Strategy & Wrap-Up** | Sec 7: *Exam Details, Flipcards & Live Q&A* | Live Q&A | — |
 
 ---

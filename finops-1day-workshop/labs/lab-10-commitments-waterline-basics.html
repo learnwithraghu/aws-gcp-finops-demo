@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 10: Commitments &amp; Waterline Basics — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --brand-accent: #10B981; --brand-soft: rgba(16, 185, 129, 0.18);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --brand-accent: #059669; --brand-soft: #D1FAE5;
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 18px; height: 18px; flex-shrink: 0; display: inline-block; vertical-align: -3.5px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 8px;
+      background-color: var(--brand-soft); border: 1px solid var(--brand-accent);
+      display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+    .svg-click { cursor: pointer; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+    .lever-block {
+      padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); display: grid; gap: 7px;
+    }
+    .lever-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 650; color: var(--text-muted); font-family: var(--font-mono); }
+    .sub-label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .gate-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .gate-chip {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 4px 9px; border-radius: 6px;
+      border: 1px solid var(--waste); background-color: var(--waste-soft); color: var(--waste);
+    }
+    .gate-chip.pass { border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Commitments &amp; Waterline Basics</div>
+          <div class="phase-tag">Block 4 · Lab 10 · Tough Topic 3A</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">COMMITMENT WATERLINE</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Simulated workshop telemetry and rates reflect standard public AWS &amp; GCP pricing models for educational practice rather than live provider quotes.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-10-commitments-waterline-basics';
+      var STORAGE_KEY = 'finops-lab:' + LESSON_ID;
+      var TOTAL_STEPS = 6;
+
+      var ICONS = {
+        waves: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="#10B981" fill-opacity="0.18" stroke="#34D399" stroke-width="1.6"/><path d="M4 13c2.5-2 4.5-2 7 0s4.5 2 9 0" stroke="#34D399" stroke-width="2" stroke-linecap="round"/><line x1="4" y1="16.5" x2="20" y2="16.5" stroke="#60A5FA" stroke-width="1.6" stroke-dasharray="3 2"/></svg>',
+        shield: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z" fill="#3B82F6" fill-opacity="0.2" stroke="#60A5FA" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="#34D399" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        cpu: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="#8B5CF6" fill-opacity="0.24" stroke="#A78BFA" stroke-width="1.7"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round"/></svg>',
+        trim: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6.5" cy="7.5" r="2.5" fill="#FBBF24" fill-opacity="0.25" stroke="#FBBF24" stroke-width="1.7"/><circle cx="6.5" cy="16.5" r="2.5" fill="#FB7185" fill-opacity="0.25" stroke="#FB7185" stroke-width="1.7"/><path d="M8.7 9.2L19 17M8.7 14.8L19 7" stroke="#E6EDF7" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        gauge: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0" fill="#10B981" fill-opacity="0.14" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/><path d="M12 16l4-5" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.8" fill="#60A5FA"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="#FBBF24" fill-opacity="0.4" stroke="#F59E0B" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#A78BFA" fill-opacity="0.3" stroke="#8B5CF6" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+        arrowRight: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#10B981" fill-opacity="0.2" stroke="#34D399" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#34D399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" stroke="#38BDF8" stroke-width="1.8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="#38BDF8" fill-opacity="0.18" stroke="#38BDF8" stroke-width="1.8"/><rect x="6" y="14" width="12" height="8" fill="#A78BFA" fill-opacity="0.25" stroke="#A78BFA" stroke-width="1.8"/></svg>'
+      };
+
+      function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function fmtMoney(v) {
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+      }
+
+      var DEFAULT_STATE = {
+        step: 1, theme: 'dark',
+        visited: { '1': true }, completed: {},
+        s1Preset: 'under', s1Seen: { under: true }, obs1Pick: null,
+        pred2Pick: null,
+        s3Inst: 'aws-csp', s3Seen: { 'aws-csp': true }, obs3Pick: null,
+        pred4Pick: null,
+        cRightsize: 'asis', cInst: 'none', cWater: 110,
+        transferPick: null
+      };
+
+      function loadState() {
+        var raw = safeGet(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        try {
+          var parsed = JSON.parse(raw);
+          var merged = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          Object.keys(merged).forEach(function (k) {
+            if (parsed[k] !== undefined) merged[k] = parsed[k];
+          });
+          return merged;
+        } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+      }
+
+      var state = loadState();
+      var resetConfirmPending = false;
+      var resetTimer = null;
+
+      function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
+      function markStepDone(n) { state.completed[String(n)] = true; saveState(); }
+
+      var urlStep = new URLSearchParams(window.location.search).get('step');
+      if (urlStep) {
+        var sn = parseInt(urlStep, 10);
+        if (sn >= 1 && sn <= TOTAL_STEPS) { state.step = sn; state.visited[String(sn)] = true; }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme === 'light' ? 'light' : 'dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', state.theme === 'light' ? '#F4F6FA' : '#0B1020');
+        var tBtn = document.getElementById('themeToggle');
+        if (tBtn) tBtn.innerHTML = (state.theme === 'light' ? ICONS.moon : ICONS.sun) + (state.theme === 'light' ? ' Dark' : ' Light');
+      }
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol, extraAttrs) {
+        if (h <= 0) return '';
+        var topY = baseY - h;
+        var topPts = cx + ',' + (topY - ry) + ' ' + (cx + rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + (cx - rx) + ',' + topY;
+        var leftPts = (cx - rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + cx + ',' + (baseY + ry) + ' ' + (cx - rx) + ',' + baseY;
+        var rightPts = cx + ',' + (topY + ry) + ' ' + (cx + rx) + ',' + topY + ' ' + (cx + rx) + ',' + baseY + ' ' + cx + ',' + (baseY + ry);
+        return '<g ' + (extraAttrs || '') + '>' +
+          '<polygon points="' + leftPts + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + rightPts + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + topPts + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '</g>';
+      }
+
+      var HATCH_DEF = '<defs><pattern id="wasteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+        '<rect width="8" height="8" fill="#881337" fill-opacity="0.72"/>' +
+        '<line x1="0" y1="0" x2="0" y2="8" stroke="#FB7185" stroke-width="2.4"/></pattern></defs>';
+
+      function taskBannerHtml(stepNum, text) {
+        var done = !!state.completed[String(stepNum)];
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + (done ? ICONS.check + ' Task Complete' : 'Your Task') + '</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p></div>';
+      }
+
+      /* Step 1 Data */
+      var DAYS_S1 = [
+        { d: 'Mon', od: 100 }, { d: 'Tue', od: 100 }, { d: 'Wed', od: 110 },
+        { d: 'Thu', od: 100 }, { d: 'Fri', od: 100 }, { d: 'Sat', od: 60 }, { d: 'Sun', od: 60 }
+      ];
+      var PRESETS_S1 = {
+        under:    { label: '1) Under-Commit ($30/hr)', water: 30,  tag: 'WATERLINE $30/HR (UNDER)' },
+        baseline: { label: '2) Baseline ($60/hr)',     water: 60,  tag: 'WATERLINE $60/HR (SWEET SPOT)' },
+        peak:     { label: '3) Peak ($110/hr)',        water: 110, tag: 'WATERLINE $110/HR (OVER-COMMIT)' }
+      };
+
+      function calcWaterlineStats(water) {
+        var totalOd = 0, used = 0;
+        DAYS_S1.forEach(function (x) { totalOd += x.od; used += Math.min(x.od, water); });
+        var purchased = water * 7;
+        var unusedOd = purchased - used;
+        var effSum = purchased * 0.72 + (totalOd - used);
+        return {
+          cov: (used / totalOd) * 100,
+          util: (used / purchased) * 100,
+          effAvg: effSum / 7,
+          esr: (1 - effSum / totalOd) * 100,
+          unusedFee: unusedOd * 0.72
+        };
+      }
+
+      var obs1Opts = [
+        { id: 'A', text: 'Peak $110/hr hits 100% Coverage but drops Utilization to 81.8% and lowers ESR to 12.0% vs 18.7% at Baseline', ok: true },
+        { id: 'B', text: 'Peak $110/hr reaches 100% Coverage and raises ESR to 28.0% because weekend idle capacity gets refunded automatically', ok: false },
+        { id: 'C', text: 'Under-Commit $30/hr maximizes ESR at 28.0% while leaving Coverage and Utilization pinned at identical 50.0% values', ok: false },
+        { id: 'D', text: 'Baseline $60/hr creates $100.80 of weekend unused waste while Peak $110/hr eliminates all unused commitment fees', ok: false }
+      ];
+
+      /* Step 2 Data */
+      var pred2Opts = [
+        { id: 'A', text: '100% Coverage at 81.8% Utilization wins because covering every Wednesday peak maximizes total dollar savings', ok: false },
+        { id: 'B', text: '66.7% Coverage at 100% Utilization wins (18.7% vs 12.0% ESR) because unused fees erase peak discounts', ok: true },
+        { id: 'C', text: 'Both strategies yield the exact same 18.7% Effective Savings Rate once weekly On-Demand rates average out', ok: false },
+        { id: 'D', text: 'Zero commitment wins because any weekend workload dip turns a 1-year Savings Plan into a net financial loss', ok: false }
+      ];
+
+      /* Step 3 Data */
+      var INST_S3 = {
+        'aws-csp':  { name: 'AWS Compute SP',          cloud: 'AWS', disc1: '28%', disc3: '46%', scope: 'Spans EC2 families, OS, regions, Fargate & Lambda', armUtil: 100, status: 'ARM-SAFE (100% UTIL)', col: '#10B981', dark: '#065F46', mid: '#059669', stroke: '#34D399' },
+        'aws-isp':  { name: 'AWS EC2 Instance SP / RI', cloud: 'AWS', disc1: '37%', disc3: '60%', scope: 'Locked to m6i instance family & single AWS region', armUtil: 0,   status: 'STRANDED (0% UTIL)',   col: '#F43F5E', dark: '#881337', mid: '#E11D48', stroke: '#FB7185' },
+        'gcp-flex': { name: 'GCP Spend-Based Flex CUD', cloud: 'GCP', disc1: '28%', disc3: '46%', scope: 'Spans Compute Engine, GKE Autopilot & Cloud Run', armUtil: 100, status: 'ARM-SAFE (100% UTIL)', col: '#10B981', dark: '#065F46', mid: '#059669', stroke: '#34D399' },
+        'gcp-res':  { name: 'GCP Resource-Based CUD',  cloud: 'GCP', disc1: '37%', disc3: '55%', scope: 'Locked to n2 machine vCPU/RAM & specific GCP region', armUtil: 0,   status: 'STRANDED (0% UTIL)',   col: '#F43F5E', dark: '#881337', mid: '#E11D48', stroke: '#FB7185' }
+      };
+
+      var obs3Opts = [
+        { id: 'A', text: 'Compute SP and GCP Flexible CUD trade ~9% discount for cross-family agility, staying 100% utilized across ARM shifts', ok: true },
+        { id: 'B', text: 'Instance SP and Resource CUD convert automatically from x86 to ARM at 100% utilization with zero wasted spend', ok: false },
+        { id: 'C', text: 'GCP Flexible CUD locks workloads into a single n2 machine type while Resource CUD floats across Cloud Run and GKE', ok: false },
+        { id: 'D', text: 'All four commitment instruments deliver identical 60% discounts and equal 100% utilization during region moves', ok: false }
+      ];
+
+      /* Step 4 Data */
+      var pred4Opts = [
+        { id: 'A', text: 'Buy a $100/hr 1-year SP immediately so Finance sees 28% savings on day one before deleting zombies later', ok: false },
+        { id: 'B', text: 'Rightsize the $20/hr zombies first, then commit $80/hr—dropping cost to $57.60/hr instead of locking in $72/hr', ok: true },
+        { id: 'C', text: 'Commit $100/hr first and delete the zombies afterward so AWS refunds the unused $14.40/hr commitment back', ok: false },
+        { id: 'D', text: 'Order makes no difference because deleting idle servers shrinks a 1-year commitment automatically to match demand', ok: false }
+      ];
+
+      /* Step 5 Challenge Math */
+      var RAW_DEMAND = [110, 110, 120, 110, 110, 70, 70];
+      var CLEAN_DEMAND = [100, 100, 110, 100, 100, 60, 60];
+
+      function evalChallenge() {
+        var rightsize = state.cRightsize === 'clean';
+        var demand = rightsize ? CLEAN_DEMAND : RAW_DEMAND;
+        var inst = state.cInst;
+        var water = Number(state.cWater);
+        var eligible = (inst === 'instance') ? demand.map(function (d) { return d * 0.6; }) : demand;
+        var disc = inst === 'compute' ? 0.28 : (inst === 'instance' ? 0.37 : 0);
+        var purchased = inst === 'none' ? 0 : water * 7;
+        var used = 0;
+        var totalDemand = 0;
+        for (var i = 0; i < 7; i++) {
+          totalDemand += demand[i];
+          if (inst !== 'none') used += Math.min(eligible[i], water);
+        }
+        var effSum = purchased * (1 - disc) + (totalDemand - used);
+        var avgEff = effSum / 7;
+        var util = purchased > 0 ? (used / purchased) * 100 : 0;
+        var cov = (used / totalDemand) * 100;
+        var esr = (1 - effSum / totalDemand) * 100;
+        var armSafe = inst !== 'instance';
+        var passed = avgEff <= 73.50 && util >= 98.0 && armSafe && inst !== 'none';
+        return {
+          demand: demand, eligible: eligible, water: water, inst: inst, rightsize: rightsize,
+          purchased: purchased, used: used, avgEff: avgEff, util: util, cov: cov, esr: esr,
+          armSafe: armSafe, passed: passed
+        };
+      }
+
+      /* Step 6 Transfer */
+      var transferOpts = [
+        { id: 'A', text: 'Buy 3-year x86-locked Instance SPs to 100% peak demand immediately so every spike is covered before rightsizing', ok: false },
+        { id: 'B', text: 'Rightsize waste first, commit flexible SPs/CUDs to the steady baseline, and maximize ESR without unused waste', ok: true },
+        { id: 'C', text: 'Target 100% Coverage regardless of Utilization so weekly executive reports show zero On-Demand compute spend', ok: false },
+        { id: 'D', text: 'Treat AWS Savings Plans and GCP CUDs purely as engineering rightsizing tools rather than rate-reduction contracts', ok: false }
+      ];
+
+      function renderStage() {
+        var s = state.step;
+        var stTitle = document.getElementById('stageTitle');
+        var stTag = document.getElementById('stageTag');
+        var wrap = document.getElementById('stageContent');
+
+        if (s === 1) {
+          var p = PRESETS_S1[state.s1Preset];
+          var st = calcWaterlineStats(p.water);
+          stTitle.innerHTML = ICONS.waves + ' 7-Day Isometric Commitment Waterline ("Layer Cake")';
+          stTag.textContent = p.tag;
+
+          var bars = '';
+          var waterY = 232 - Math.round((p.water / 120) * 145);
+          DAYS_S1.forEach(function (x, i) {
+            var cx = 78 + i * 98;
+            var covVal = Math.min(x.od, p.water);
+            var odSpill = Math.max(0, x.od - p.water);
+            var unusedVal = Math.max(0, p.water - x.od);
+            var hCov = Math.round((covVal / 120) * 145);
+            var hOd = Math.round((odSpill / 120) * 145);
+            var hUn = Math.round((unusedVal / 120) * 145);
+            bars += isoBox(cx, 232, 22, 10, hCov, '#10B981', '#065F46', '#059669', '#34D399');
+            if (hOd > 0) {
+              bars += isoBox(cx, 232 - hCov, 22, 10, hOd, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA');
+            }
+            if (hUn > 0) {
+              bars += isoBox(cx, 232 - hCov, 22, 10, hUn, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', '#FB7185');
+            }
+            bars += '<text x="' + cx + '" y="258" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">' + x.d + ' ($' + x.od + ')</text>';
+          });
+
+          var presetBadges = '';
+          ['under', 'baseline', 'peak'].forEach(function (key, idx) {
+            var bx = 135 + idx * 245;
+            var active = state.s1Preset === key;
+            var lbl = key === 'under' ? '$30/hr Under' : (key === 'baseline' ? '$60/hr Baseline' : '$110/hr Peak');
+            presetBadges += '<g class="svg-click" data-s1="' + key + '" role="button" tabindex="0" aria-label="Select ' + lbl + '">' +
+              '<rect x="' + (bx - 76) + '" y="14" width="152" height="28" rx="6" fill="' + (active ? 'rgba(16,185,129,0.22)' : 'rgba(15,23,42,0.45)') + '" stroke="' + (active ? '#34D399' : '#3E5382') + '" stroke-width="1.4"/>' +
+              '<text x="' + bx + '" y="32" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)" font-weight="600">' + lbl + '</text></g>';
+          });
+
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Coverage %</div><div class="kpi-val num accent">' + st.cov.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Utilization %</div><div class="kpi-val num ' + (st.util >= 98 ? 'savings' : 'waste') + '">' + st.util.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Effective Rate (Avg)</div><div class="kpi-val num warn">' + fmtMoney(st.effAvg) + '/hr</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Effective Savings (ESR)</div><div class="kpi-val num ' + (st.esr >= 18 ? 'savings' : 'warn') + '">' + st.esr.toFixed(1) + '%</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 284" role="img" aria-label="7-day isometric demand bars with movable commitment waterline">' +
+                HATCH_DEF + presetBadges + bars +
+                '<line x1="36" y1="' + waterY + '" x2="724" y2="' + waterY + '" stroke="#34D399" stroke-width="2.2" stroke-dasharray="7 5" class="conduit-flow"/>' +
+                '<rect x="572" y="' + (waterY - 22) + '" width="150" height="19" rx="4" fill="var(--surface)" stroke="#34D399" stroke-width="1"/>' +
+                '<text x="647" y="' + (waterY - 9) + '" text-anchor="middle" fill="#34D399" font-size="10.5" font-family="var(--font-mono)" font-weight="700">Waterline: $' + p.water + '/hr</text>' +
+                '<text x="380" y="276" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">Emerald = Covered · Blue = OD Spillover · Hatched Crimson = Unused Fee ($' + st.unusedFee.toFixed(1) + '/wk)</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 2) {
+          stTitle.innerHTML = ICONS.gauge + ' Coverage vs. Utilization vs. ESR';
+          stTag.textContent = '100% COVERAGE TRAP';
+          var rev = state.pred2Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Strategy A ($60/hr)</div><div class="kpi-val num savings">66.7% Cov · 100% Util</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Strategy B ($110/hr)</div><div class="kpi-val num waste">100% Cov · 81.8% Util</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Winner Effective Savings</div><div class="kpi-val num accent">' + (rev ? 'A: 18.7% vs B: 12.0%' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 274" role="img" aria-label="Comparing Baseline 66.7 percent coverage vs Peak 100 percent coverage with unused waste">' +
+                HATCH_DEF +
+                isoBox(215, 224, 62, 28, 96, '#10B981', '#065F46', '#059669', '#34D399') +
+                isoBox(215, 128, 62, 28, 42, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+                '<text x="215" y="256" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">A: $60/hr ($73.20/hr avg)</text>' +
+                '<text x="215" y="64" text-anchor="middle" fill="#34D399" font-size="13" font-family="var(--font-mono)" font-weight="700">' + (rev ? 'ESR: 18.7% (Winner)' : 'ESR: ?') + '</text>' +
+                isoBox(545, 224, 62, 28, 120, '#10B981', '#065F46', '#059669', '#34D399') +
+                isoBox(545, 104, 62, 28, 36, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', '#FB7185') +
+                '<text x="545" y="256" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">B: $110/hr ($79.20/hr avg)</text>' +
+                '<text x="545" y="54" text-anchor="middle" fill="#FB7185" font-size="13" font-family="var(--font-mono)" font-weight="700">' + (rev ? 'ESR: 12.0% ($100.80 waste)' : 'ESR: ?') + '</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 3) {
+          var inst = INST_S3[state.s3Inst];
+          stTitle.innerHTML = ICONS.cpu + ' AWS SP/RI vs. GCP CUDs Across an x86 &rarr; ARM Shift';
+          stTag.textContent = inst.status;
+
+          var keys = ['aws-csp', 'aws-isp', 'gcp-flex', 'gcp-res'];
+          var towers = '';
+          keys.forEach(function (k, idx) {
+            var item = INST_S3[k];
+            var cx = 115 + idx * 175;
+            var active = state.s3Inst === k;
+            var h = item.armUtil === 100 ? 112 : 128;
+            var stroke = active ? '#FBBF24' : item.stroke;
+            if (item.armUtil === 100) {
+              towers += '<g class="svg-click" data-s3="' + k + '" role="button" tabindex="0" aria-label="Inspect ' + item.name + '">' +
+                isoBox(cx, 222, 46, 20, h, item.col, item.dark, item.mid, stroke) +
+                '<text x="' + cx + '" y="252" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">' + item.name + '</text>' +
+                '<text x="' + cx + '" y="269" text-anchor="middle" fill="#34D399" font-size="10.5" font-family="var(--font-mono)">100% Util on ARM</text></g>';
+            } else {
+              towers += '<g class="svg-click" data-s3="' + k + '" role="button" tabindex="0" aria-label="Inspect ' + item.name + '">' +
+                isoBox(cx, 222, 46, 20, h, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', stroke) +
+                '<text x="' + cx + '" y="252" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">' + item.name + '</text>' +
+                '<text x="' + cx + '" y="269" text-anchor="middle" fill="#FB7185" font-size="10.5" font-family="var(--font-mono)">0% Util (Stranded!)</text></g>';
+            }
+          });
+
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Instrument</div><div class="kpi-val" style="font-size:14px">' + inst.name + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">1-Yr / 3-Yr Discount</div><div class="kpi-val num accent">' + inst.disc1 + ' / ' + inst.disc3 + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Post-ARM Utilization</div><div class="kpi-val num ' + (inst.armUtil === 100 ? 'savings' : 'waste') + '">' + inst.armUtil + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Scope</div><div class="kpi-val" style="font-size:12.5px">' + inst.scope + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 284" role="img" aria-label="4 commitment instruments tested against an x86 to ARM architecture shift">' +
+                HATCH_DEF +
+                '<text x="380" y="28" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">Scenario: Team migrates 100% from x86 (m6i/n2) to ARM (m6g/t2a) — click any tower</text>' +
+                towers +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 4) {
+          stTitle.innerHTML = ICONS.trim + ' Usage Optimization Before Rate Optimization';
+          stTag.textContent = 'RIGHTSIZE FIRST';
+          var rev4 = state.pred4Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Unoptimized Fleet</div><div class="kpi-val num warn">$100/hr ($20 zombies)</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Commit First ($100 SP)</div><div class="kpi-val num waste">$72.00/hr locked</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Rightsize First ($80 SP)</div><div class="kpi-val num savings">' + (rev4 ? '$57.60/hr (-$10.5k/mo)' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 272" role="img" aria-label="Committing before rightsizing locks in zombie spend vs rightsizing first">' +
+                HATCH_DEF +
+                isoBox(215, 224, 64, 28, 108, '#10B981', '#065F46', '#059669', '#34D399') +
+                isoBox(215, 116, 64, 28, 28, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', '#FB7185') +
+                '<text x="215" y="256" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Commit First: $72.00/hr</text>' +
+                '<text x="215" y="64" text-anchor="middle" fill="#FB7185" font-size="11.5" font-family="var(--font-mono)">$14.40/hr Zombie Locked!</text>' +
+                isoBox(545, 224, 64, 28, 108, '#10B981', '#065F46', '#059669', '#34D399') +
+                '<text x="545" y="256" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Rightsize First: ' + (rev4 ? '$57.60/hr' : '?') + '</text>' +
+                '<text x="545" y="88" text-anchor="middle" fill="#34D399" font-size="11.5" font-family="var(--font-mono)">' + (rev4 ? 'Saves $10,512/mo Extra!' : 'Outcome Masked (?)') + '</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalChallenge();
+          if (ev.passed && !state.completed['5']) markStepDone(5);
+          stTitle.innerHTML = ICONS.shield + ' 7-Day Fleet + Mid-Year 40% ARM Migration';
+          stTag.textContent = ev.passed ? 'OPTIMIZED TARGET HIT' : 'TARGET <= $73.50/HR';
+          var chBars = '';
+          var chWaterY = 230 - Math.round((ev.water / 130) * 145);
+          for (var i = 0; i < 7; i++) {
+            var cx = 78 + i * 98;
+            var dOd = ev.demand[i];
+            var usedD = ev.inst === 'none' ? 0 : Math.min(ev.eligible[i], ev.water);
+            var odSpill = Math.max(0, dOd - usedD);
+            var unusedD = ev.inst === 'none' ? 0 : Math.max(0, ev.water - ev.eligible[i]);
+            var hUsed = Math.round((usedD / 130) * 145);
+            var hSpill = Math.round((odSpill / 130) * 145);
+            var hUn = Math.round((unusedD / 130) * 145);
+            chBars += isoBox(cx, 230, 21, 9, hUsed, '#10B981', '#065F46', '#059669', '#34D399');
+            chBars += isoBox(cx, 230 - hUsed, 21, 9, hSpill, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA');
+            if (hUn > 0) {
+              chBars += isoBox(cx, 230 - hUsed - hSpill, 21, 9, hUn, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', '#FB7185');
+            }
+            chBars += '<text x="' + cx + '" y="256" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="600">' + DAYS_S1[i].d + ' ($' + dOd + ')</text>';
+          }
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Avg Effective Rate</div><div class="kpi-val num ' + (ev.avgEff <= 73.50 ? 'savings' : 'waste') + '">' + fmtMoney(ev.avgEff) + '/hr</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Utilization %</div><div class="kpi-val num ' + (ev.util >= 98 && ev.inst !== 'none' ? 'savings' : 'waste') + '">' + ev.util.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Coverage / ESR</div><div class="kpi-val num accent">' + ev.cov.toFixed(1) + '% / ' + ev.esr.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">ARM Migration</div><div class="kpi-val num ' + (ev.armSafe ? 'savings' : 'waste') + '">' + (ev.armSafe ? 'SAFE' : 'STRANDED!') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 282" role="img" aria-label="7-day fleet simulation under rightsizing, instrument choice, and waterline">' +
+                HATCH_DEF + chBars +
+                (ev.inst !== 'none' ? '<line x1="36" y1="' + chWaterY + '" x2="724" y2="' + chWaterY + '" stroke="#34D399" stroke-width="2" stroke-dasharray="6 4" class="conduit-flow"/>' : '') +
+                '<text x="380" y="274" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">40% of fleet migrates x86 -> ARM mid-year · Hatched Crimson = Unused/Stranded Commitment</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        stTitle.innerHTML = ICONS.check + ' Commitment Waterline Blueprint';
+        stTag.textContent = 'DEBRIEF & HANDOFF';
+        wrap.innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Step 1 Rule</div><div class="kpi-val num accent">Rightsize First</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Step 2 Rule</div><div class="kpi-val num savings">Commit Baseline</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">North Star</div><div class="kpi-val num warn">Max ESR &amp; Util</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 760 256" role="img" aria-label="Workflow from Usage Optimization to Flexible Baseline Commitments to High ESR">' +
+              isoBox(155, 200, 56, 25, 86, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+              '<text x="155" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">1. Cut Zombies</text>' +
+              '<line x1="215" y1="164" x2="318" y2="164" stroke="#FBBF24" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(380, 200, 56, 25, 98, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+              '<text x="380" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">2. Flexible SP/CUD</text>' +
+              '<line x1="440" y1="164" x2="543" y2="164" stroke="#60A5FA" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(605, 200, 56, 25, 112, '#10B981', '#065F46', '#059669', '#34D399') +
+              '<text x="605" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">3. Peak ESR</text>' +
+            '</svg>' +
+          '</div>';
+      }
+
+      function renderStepPane() {
+        var s = state.step;
+        var el = document.getElementById('stepBody');
+
+        if (s === 1) {
+          var seenAll = state.s1Seen.under && state.s1Seen.baseline && state.s1Seen.peak;
+          var obsHtml = obs1Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs1Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs1="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">Reading the Commitment Waterline</h2>' +
+            '<p class="step-copy">A 1-yr Compute SP / Flexible CUD cuts committed hourly compute by <code>28%</code>—but you pay for unused hours when weekend traffic drops to <code>$60/hr</code>. Move the waterline across all 3 levels.</p>' +
+            taskBannerHtml(1, 'Inspect all 3 waterline presets below (or click the SVG pills), then complete the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s1="under" aria-pressed="' + (state.s1Preset === 'under') + '">1) Under-Commit ($30/hr)</button>' +
+              '<button type="button" class="seg-btn" data-s1="baseline" aria-pressed="' + (state.s1Preset === 'baseline') + '">2) Baseline ($60/hr)</button>' +
+              '<button type="button" class="seg-btn" data-s1="peak" aria-pressed="' + (state.s1Preset === 'peak') + '">3) Peak ($110/hr)</button>' +
+            '</div></div>' +
+            (seenAll ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obsHtml + '</div>' : '<div class="feedback-box info">Test all 3 waterline presets above to unlock the observation check.</div>') +
+            (state.obs1Pick ? '<div class="feedback-box ' + (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'Exact! Covering the $60/hr trough yields 100% Utilization and 18.7% ESR—while chasing 100% Coverage burns $100.80/wk unused and drops ESR to 12.0%.' : 'Look closely at the KPI tiles: Peak $110/hr drops Utilization to 81.8% and lowers ESR from 18.7% down to 12.0%.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 2) {
+          var opts2 = pred2Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred2Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred2="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">The 100% Coverage Trap</h2>' +
+            '<p class="step-copy">A cloud lead boasts <code>100% Coverage</code> at <code>81.8% Utilization</code>. Your baseline plan stays at <code>66.7% Coverage</code> and <code>100% Utilization</code>. Which achieves the higher Effective Savings Rate (ESR)?</p>' +
+            taskBannerHtml(2, 'Predict which commitment strategy delivers superior ESR before revealing the numbers.') +
+            '<div class="options-list">' + opts2 + '</div>' +
+            (state.pred2Pick ? '<div class="feedback-box ' + (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'Correct! ESR is the true north star: 66.7% Coverage at 100% Utilization yields 18.7% ESR ($73.20/hr), beating 100% Coverage (12.0% ESR, $79.20/hr).' : 'Coverage alone ignores waste! Paying $0.72 for empty weekend slots drags 100% Coverage down to 12.0% ESR.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 3) {
+          var seen3 = state.s3Seen['aws-csp'] && state.s3Seen['aws-isp'] && state.s3Seen['gcp-flex'] && state.s3Seen['gcp-res'];
+          var obs3Html = obs3Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs3Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs3="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">AWS SPs vs. GCP CUDs: Flexibility vs. Discount</h2>' +
+            '<p class="step-copy">Higher discounts come with tighter lock-in. Click all 4 AWS and GCP commitment instruments to test what happens when Engineering migrates from x86 to ARM Graviton/Tau.</p>' +
+            taskBannerHtml(3, 'Inspect all 4 commitment instruments below (or click the isometric towers), then answer the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s3="aws-csp" aria-pressed="' + (state.s3Inst === 'aws-csp') + '">AWS Compute SP (28%)</button>' +
+              '<button type="button" class="seg-btn" data-s3="aws-isp" aria-pressed="' + (state.s3Inst === 'aws-isp') + '">AWS Instance SP (37%)</button>' +
+              '<button type="button" class="seg-btn" data-s3="gcp-flex" aria-pressed="' + (state.s3Inst === 'gcp-flex') + '">GCP Flex CUD (28%)</button>' +
+              '<button type="button" class="seg-btn" data-s3="gcp-res" aria-pressed="' + (state.s3Inst === 'gcp-res') + '">GCP Resource CUD (37%)</button>' +
+            '</div></div>' +
+            (seen3 ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obs3Html + '</div>' : '<div class="feedback-box info">Inspect all 4 instruments above to unlock the observation check.</div>') +
+            (state.obs3Pick ? '<div class="feedback-box ' + (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'Spot on! Flexible commitments (Compute SP & GCP Spend-based CUD) follow your engineers across families, OS, regions, and serverless.' : 'Check the hatched crimson towers: Instance SP and Resource-based CUD lock to specific x86 families/regions and strand to 0% utilization on ARM moves.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 4) {
+          var opts4 = pred4Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred4Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred4="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">Usage Optimization Before Rate Optimization</h2>' +
+            '<p class="step-copy">Your <code>$100/hr</code> fleet includes <code>$20/hr</code> of idle zombie instances. Should you buy a 1-yr <code>28%</code> Compute SP right now for <code>$100/hr</code>, or clean up zombies first?</p>' +
+            taskBannerHtml(4, 'Predict the financial impact of rightsizing before signing a 12-month commitment.') +
+            '<div class="options-list">' + opts4 + '</div>' +
+            (state.pred4Pick ? '<div class="feedback-box ' + (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'Yes! Commitments are non-refundable hourly contracts. Always cut zombie usage first, then lock in the smaller $80/hr footprint ($57.60/hr vs $72.00/hr).' : 'Never commit to waste! Buying a $100/hr SP first locks you into paying $72.00/hr for 12 months even if you terminate the zombies tomorrow.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalChallenge();
+          if (ev.passed && !state.completed['5']) markStepDone(5);
+          el.innerHTML =
+            '<span class="beat-badge challenge">Hardening Challenge</span>' +
+            '<h2 class="step-h2">Optimize the Fleet Across an ARM Migration</h2>' +
+            '<p class="step-copy">Your 7-day fleet starts at <code>$110–$120/hr</code> weekday, <code>$70/hr</code> weekend (including <code>$10/hr</code> of idle zombies), and <strong>40% shifts from x86 to ARM mid-year</strong>. Hit <code>&le; $73.50/hr</code> effective rate, <code>&ge; 98%</code> Utilization, and zero ARM stranding.</p>' +
+            taskBannerHtml(5, 'Configure Rightsizing, Instrument, and Waterline to clear all 3 optimization gates.') +
+            '<div class="gate-row">' +
+              '<span class="gate-chip ' + (ev.avgEff <= 73.50 ? 'pass' : '') + '">Rate <= $73.50 (' + fmtMoney(ev.avgEff) + ')</span>' +
+              '<span class="gate-chip ' + (ev.util >= 98 && ev.inst !== 'none' ? 'pass' : '') + '">Util >= 98% (' + ev.util.toFixed(1) + '%)</span>' +
+              '<span class="gate-chip ' + (ev.armSafe ? 'pass' : '') + '">ARM Safe (' + (ev.armSafe ? 'Yes' : 'Stranded') + ')</span>' +
+            '</div>' +
+            '<div class="action-panel">' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.trim + ' 1. PRE-COMMIT RIGHTSIZING</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-cr="asis" aria-pressed="' + (state.cRightsize === 'asis') + '">Commit As-Is ($10/hr zombies)</button>' +
+                '<button type="button" class="seg-btn" data-cr="clean" aria-pressed="' + (state.cRightsize === 'clean') + '">Rightsize First (-$10/hr zombies)</button>' +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.cpu + ' 2. COMMITMENT INSTRUMENT</div><div class="seg-group">' +
+                '<button type="button" class="seg-btn" data-ci="none" aria-pressed="' + (state.cInst === 'none') + '">None (On-Demand 0%)</button>' +
+                '<button type="button" class="seg-btn" data-ci="compute" aria-pressed="' + (state.cInst === 'compute') + '">Compute SP / Flex CUD (28%, ARM-safe)</button>' +
+                '<button type="button" class="seg-btn" data-ci="instance" aria-pressed="' + (state.cInst === 'instance') + '">Instance SP / Res CUD (37%, x86-locked)</button>' +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.waves + ' 3. COMMITMENT WATERLINE</div><div class="seg-group">' +
+                [40, 60, 70, 80, 90, 110].map(function (w) {
+                  return '<button type="button" class="seg-btn" data-cw="' + w + '" aria-pressed="' + (Number(state.cWater) === w) + '">$' + w + '/hr</button>';
+                }).join('') +
+              '</div></div>' +
+            '</div>' +
+            '<div class="feedback-box ' + (ev.passed ? 'ok' : 'err') + '">' +
+              (ev.passed ? '<strong>All Gates Passed!</strong> Rightsizing first, picking a flexible Compute SP / Flex CUD, and setting the waterline at <code>$60/hr</code> achieves <strong>$73.20/hr</strong> (<code>18.7%</code> ESR), <strong>100.0%</strong> Utilization, and zero ARM stranding!' :
+                'Keep tuning: ' + (!ev.rightsize ? 'cut the $10/hr zombie servers first; ' : '') + (!ev.armSafe ? 'x86-locked Instance SP / Resource CUD strands on the 40% ARM migration; ' : '') + (ev.inst === 'none' ? 'choose a flexible commitment instrument; ' : '') + (ev.util < 98 && ev.inst !== 'none' ? 'weekend trough is $60/hr—waterlines above $60/hr waste weekend capacity!' : '')) +
+            '</div>' +
+            '<div class="hints-wrap">' +
+              '<details class="hint-item" data-tier="1"><summary>Hint 1 (Nudge): Sequence &amp; Flexibility</summary><p>Follow the FinOps sequence: eliminate idle usage waste before committing, and never buy an x86-locked instrument ahead of a 40% ARM migration.</p></details>' +
+              '<details class="hint-item" data-tier="2"><summary>Hint 2 (Diagnostic): Why $70/hr Fails Utilization</summary><p>After cutting $10/hr zombies, weekend demand is $60/hr. At $70/hr, Sat/Sun leave $10/hr unused (95.9% Utilization &lt; 98% gate) and actually raise average cost slightly ($73.26/hr vs $73.20/hr).</p></details>' +
+              '<details class="hint-item" data-tier="3"><summary>Hint 3 (Walkthrough): Exact Winning Configuration</summary><p>Select <code>Rightsize First (-$10/hr zombies)</code> + <code>Compute SP / Flex CUD (28%, ARM-safe)</code> + <code>$60/hr</code> waterline.</p></details>' +
+            '</div>';
+          return;
+        }
+
+        var trHtml = transferOpts.map(function (o) {
+          var cls = 'option-btn';
+          if (state.transferPick === o.id) cls += o.ok ? ' correct' : ' wrong';
+          return '<button type="button" class="' + cls + '" data-tr="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+        }).join('');
+        el.innerHTML =
+          '<span class="beat-badge debrief">Debrief &amp; Transfer</span>' +
+          '<h2 class="step-h2">Setting Your Team’s Rate Strategy</h2>' +
+          '<p class="step-copy">Your VP of Engineering asks for a single rule of thumb before your quarterly AWS Savings Plan and GCP CUD purchase. Which playbook prevents commitment waste?</p>' +
+          taskBannerHtml(6, 'Answer the transfer check to complete Lab 10.') +
+          '<div class="options-list">' + trHtml + '</div>' +
+          (state.transferPick ? '<div class="feedback-box ' + (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'ok' : 'err') + '">' +
+            (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'Nailed it! Usage optimization precedes rate optimization, and flexible commitments matched to the steady trough maximize ESR.' : 'Covering 100% peak with rigid Instance SPs locks in waste and creates negative-ROI stranded capacity.') +
+          '</div>' : '') +
+          '<div class="takeaway-card">' +
+            '<h3>Lab 10 Takeaway Card — Commitments &amp; Waterline Basics</h3>' +
+            '<ul>' +
+              '<li><strong>Rightsize Before You Commit</strong>: Never lock a 12- or 36-month contract onto zombie or oversized compute.</li>' +
+              '<li><strong>Target ESR, Not 100% Coverage</strong>: Commit to your steady baseline trough (~100% Utilization) so unused fees never erode savings.</li>' +
+              '<li><strong>Match Flexibility to Architecture</strong>: Use Compute SPs / Flexible CUDs across family, OS, or x86-to-ARM migrations.</li>' +
+            '</ul>' +
+            '<div class="no-print" style="display:flex;gap:8px;margin-top:12px">' +
+              '<button type="button" class="btn btn-primary" id="printCardBtn">' + ICONS.print + ' Print Takeaway Card</button>' +
+              '<button type="button" class="btn" id="restartBtn">Restart lab</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderChrome() {
+        var pills = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          var cls = 'step-pill';
+          if (state.visited[String(i)]) cls += ' visited';
+          if (state.completed[String(i)]) cls += ' done';
+          pills += '<button type="button" class="' + cls + '" data-step="' + i + '" ' + (state.step === i ? 'aria-current="step"' : '') + '>0' + i + (state.completed[String(i)] ? ' ✓' : '') + '</button>';
+        }
+        document.getElementById('stepPills').innerHTML = pills;
+        document.getElementById('stepCounter').textContent = 'Step ' + state.step + ' of ' + TOTAL_STEPS;
+        document.getElementById('prevBtn').disabled = state.step <= 1;
+        document.getElementById('nextSlot').innerHTML = state.step < TOTAL_STEPS
+          ? '<button type="button" class="btn btn-primary" id="nextBtn">Next step ' + ICONS.arrowRight + '</button>'
+          : '<button type="button" class="btn btn-primary" id="finishBtn">' + ICONS.check + ' Complete</button>';
+      }
+
+      function renderAll() { applyTheme(); renderChrome(); renderStage(); renderStepPane(); }
+
+      function goToStep(n) {
+        if (n < 1 || n > TOTAL_STEPS) return;
+        state.step = n; state.visited[String(n)] = true; saveState();
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('step', String(n));
+          history.replaceState(null, '', url.toString());
+        } catch (e) {}
+        renderAll();
+      }
+
+      document.getElementById('brandIcon').innerHTML = ICONS.waves;
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState(); applyTheme();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        var btn = document.getElementById('resetBtn');
+        if (!resetConfirmPending) {
+          resetConfirmPending = true; btn.textContent = 'Confirm Reset'; btn.classList.add('btn-danger');
+          resetTimer = setTimeout(function () { resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger'); }, 3000);
+        } else {
+          clearTimeout(resetTimer); resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger');
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1);
+        }
+      });
+
+      document.getElementById('stepPills').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-step]');
+        if (b) goToStep(parseInt(b.getAttribute('data-step'), 10));
+      });
+      document.getElementById('prevBtn').addEventListener('click', function () { goToStep(state.step - 1); });
+      document.getElementById('nextSlot').addEventListener('click', function (e) {
+        if (e.target.closest('#nextBtn')) goToStep(state.step + 1);
+        if (e.target.closest('#finishBtn')) { markStepDone(6); renderAll(); }
+      });
+
+      function handleInteractiveClick(target) {
+        var s1 = target.closest('[data-s1]');
+        if (s1) { state.s1Preset = s1.getAttribute('data-s1'); state.s1Seen[state.s1Preset] = true; saveState(); renderAll(); return true; }
+        var s3 = target.closest('[data-s3]');
+        if (s3) { state.s3Inst = s3.getAttribute('data-s3'); state.s3Seen[state.s3Inst] = true; saveState(); renderAll(); return true; }
+        return false;
+      }
+
+      document.getElementById('stageContent').addEventListener('click', function (e) {
+        handleInteractiveClick(e.target);
+      });
+      document.getElementById('stageContent').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (handleInteractiveClick(e.target)) e.preventDefault();
+        }
+      });
+
+      document.getElementById('stepBody').addEventListener('click', function (e) {
+        if (handleInteractiveClick(e.target)) return;
+        var obs1 = e.target.closest('[data-obs1]');
+        if (obs1) {
+          state.obs1Pick = obs1.getAttribute('data-obs1');
+          if (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok) markStepDone(1);
+          saveState(); renderAll(); return;
+        }
+        var p2 = e.target.closest('[data-pred2]');
+        if (p2) {
+          state.pred2Pick = p2.getAttribute('data-pred2');
+          if (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok) markStepDone(2);
+          saveState(); renderAll(); return;
+        }
+        var obs3 = e.target.closest('[data-obs3]');
+        if (obs3) {
+          state.obs3Pick = obs3.getAttribute('data-obs3');
+          if (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok) markStepDone(3);
+          saveState(); renderAll(); return;
+        }
+        var p4 = e.target.closest('[data-pred4]');
+        if (p4) {
+          state.pred4Pick = p4.getAttribute('data-pred4');
+          if (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok) markStepDone(4);
+          saveState(); renderAll(); return;
+        }
+        var cr = e.target.closest('[data-cr]');
+        if (cr) { state.cRightsize = cr.getAttribute('data-cr'); saveState(); renderAll(); return; }
+        var ci = e.target.closest('[data-ci]');
+        if (ci) { state.cInst = ci.getAttribute('data-ci'); saveState(); renderAll(); return; }
+        var cw = e.target.closest('[data-cw]');
+        if (cw) { state.cWater = Number(cw.getAttribute('data-cw')); saveState(); renderAll(); return; }
+        var tr = e.target.closest('[data-tr]');
+        if (tr) {
+          state.transferPick = tr.getAttribute('data-tr');
+          if (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok) markStepDone(6);
+          saveState(); renderAll(); return;
+        }
+        if (e.target.closest('#printCardBtn')) { window.print(); return; }
+        if (e.target.closest('#restartBtn')) {
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1); return;
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var tg = e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.target.isContentEditable) return;
+        if (e.key === 'ArrowRight' && state.step < TOTAL_STEPS) goToStep(state.step + 1);
+        if (e.key === 'ArrowLeft' && state.step > 1) goToStep(state.step - 1);
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

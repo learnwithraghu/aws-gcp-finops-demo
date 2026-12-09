@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Workshop Lab 11: Commitment Portfolio Strategy (Capstone) — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --brand-accent: #6366F1; --brand-soft: rgba(99, 102, 241, 0.18);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --brand-accent: #4F46E5; --brand-soft: #E0E7FF;
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 18px; height: 18px; flex-shrink: 0; display: inline-block; vertical-align: -3.5px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 8px;
+      background-color: var(--brand-soft); border: 1px solid var(--brand-accent);
+      display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
+    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+    .svg-click { cursor: pointer; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+    .lever-block {
+      padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); display: grid; gap: 7px;
+    }
+    .lever-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 650; color: var(--text-muted); font-family: var(--font-mono); }
+    .sub-label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .gate-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .gate-chip {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 4px 9px; border-radius: 6px;
+      border: 1px solid var(--waste); background-color: var(--waste-soft); color: var(--waste);
+    }
+    .gate-chip.pass { border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Commitment Portfolio Strategy</div>
+          <div class="phase-tag">Block 4 · Lab 11 · Tough Topic 3B + Capstone</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">PORTFOLIO LAYER CAKE</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Simulated workshop telemetry and rates reflect standard public AWS &amp; GCP pricing models for educational practice rather than live provider quotes.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'ws-lab-11-commitments-portfolio-strategy';
+      var STORAGE_KEY = 'finops-lab:' + LESSON_ID;
+      var TOTAL_STEPS = 6;
+
+      var ICONS = {
+        layers: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12 3 21 7.5 12 12 3 7.5" fill="#6366F1" fill-opacity="0.3" stroke="#818CF8" stroke-width="1.7" stroke-linejoin="round"/><polyline points="3 12 12 16.5 21 12" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><polyline points="3 16.5 12 21 21 16.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        pool: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="#60A5FA" fill-opacity="0.3" stroke="#60A5FA" stroke-width="1.7"/><circle cx="17" cy="7" r="3" fill="#34D399" fill-opacity="0.3" stroke="#34D399" stroke-width="1.7"/><circle cx="12" cy="17" r="3.5" fill="#818CF8" fill-opacity="0.3" stroke="#818CF8" stroke-width="1.7"/><path d="M9 9.5l2 4.5M15 9.5l-2 4.5" stroke="#34D399" stroke-width="1.7" stroke-linecap="round"/></svg>',
+        ladder: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="14" width="5" height="6" rx="1" fill="#34D399" fill-opacity="0.3" stroke="#34D399" stroke-width="1.6"/><rect x="9.5" y="10" width="5" height="10" rx="1" fill="#60A5FA" fill-opacity="0.3" stroke="#60A5FA" stroke-width="1.6"/><rect x="16" y="5" width="5" height="15" rx="1" fill="#818CF8" fill-opacity="0.3" stroke="#818CF8" stroke-width="1.6"/></svg>',
+        bolt: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10" fill="#FBBF24" fill-opacity="0.28" stroke="#FBBF24" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+        crown: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18z" fill="#818CF8" fill-opacity="0.28" stroke="#A5B4FC" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="#FBBF24" fill-opacity="0.4" stroke="#F59E0B" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#A78BFA" fill-opacity="0.3" stroke="#8B5CF6" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+        arrowRight: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#10B981" fill-opacity="0.2" stroke="#34D399" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#34D399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" stroke="#38BDF8" stroke-width="1.8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="#38BDF8" fill-opacity="0.18" stroke="#38BDF8" stroke-width="1.8"/><rect x="6" y="14" width="12" height="8" fill="#A78BFA" fill-opacity="0.25" stroke="#A78BFA" stroke-width="1.8"/></svg>'
+      };
+
+      function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function fmtUsd(v) {
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v);
+      }
+
+      var DEFAULT_STATE = {
+        step: 1, theme: 'dark',
+        visited: { '1': true }, completed: {},
+        s1Mode: 'od', s1Seen: { od: true }, obs1Pick: null,
+        pred2Pick: null,
+        s3Mode: 'cliff', s3Seen: { cliff: true }, obs3Pick: null,
+        pred4Pick: null,
+        cCore: 'od', cMid: 'od', cPeak: 'od', cGov: 'decentral',
+        transferPick: null
+      };
+
+      function loadState() {
+        var raw = safeGet(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        try {
+          var parsed = JSON.parse(raw);
+          var merged = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          Object.keys(merged).forEach(function (k) {
+            if (parsed[k] !== undefined) merged[k] = parsed[k];
+          });
+          return merged;
+        } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+      }
+
+      var state = loadState();
+      var resetConfirmPending = false;
+      var resetTimer = null;
+
+      function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
+      function markStepDone(n) { state.completed[String(n)] = true; saveState(); }
+
+      var urlStep = new URLSearchParams(window.location.search).get('step');
+      if (urlStep) {
+        var sn = parseInt(urlStep, 10);
+        if (sn >= 1 && sn <= TOTAL_STEPS) { state.step = sn; state.visited[String(sn)] = true; }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme === 'light' ? 'light' : 'dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', state.theme === 'light' ? '#F4F6FA' : '#0B1020');
+        var tBtn = document.getElementById('themeToggle');
+        if (tBtn) tBtn.innerHTML = (state.theme === 'light' ? ICONS.moon : ICONS.sun) + (state.theme === 'light' ? ' Dark' : ' Light');
+      }
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol, extraAttrs) {
+        if (h <= 0) return '';
+        var topY = baseY - h;
+        var topPts = cx + ',' + (topY - ry) + ' ' + (cx + rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + (cx - rx) + ',' + topY;
+        var leftPts = (cx - rx) + ',' + topY + ' ' + cx + ',' + (topY + ry) + ' ' + cx + ',' + (baseY + ry) + ' ' + (cx - rx) + ',' + baseY;
+        var rightPts = cx + ',' + (topY + ry) + ' ' + (cx + rx) + ',' + topY + ' ' + (cx + rx) + ',' + baseY + ' ' + cx + ',' + (baseY + ry);
+        return '<g ' + (extraAttrs || '') + '>' +
+          '<polygon points="' + leftPts + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + rightPts + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<polygon points="' + topPts + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '</g>';
+      }
+
+      var HATCH_DEF = '<defs><pattern id="wasteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+        '<rect width="8" height="8" fill="#881337" fill-opacity="0.72"/>' +
+        '<line x1="0" y1="0" x2="0" y2="8" stroke="#FB7185" stroke-width="2.4"/></pattern></defs>';
+
+      function taskBannerHtml(stepNum, text) {
+        var done = !!state.completed[String(stepNum)];
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + (done ? ICONS.check + ' Task Complete' : 'Your Task') + '</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p></div>';
+      }
+
+      /* Step 1 Data */
+      var S1_MODES = {
+        od:    { title: '100% On-Demand',   eff: 100000, esr: 0.0,  cov: 0,   core: 50000, mid: 30000, batch: 15000, buf: 5000, tag: 'NO COMMITMENTS (0% ESR)' },
+        crawl: { title: 'Single 1-Yr Core', eff: 86000,  esr: 14.0, cov: 50,  core: 36000, mid: 30000, batch: 15000, buf: 5000, tag: 'SINGLE 1-YR SP (14% ESR)' },
+        cake:  { title: 'Run Layer Cake',   eff: 58100,  esr: 41.9, cov: 95,  core: 27000, mid: 21600, batch: 4500,  buf: 5000, tag: 'LAYER CAKE (41.9% ESR)' }
+      };
+
+      var obs1Opts = [
+        { id: 'A', text: 'Layering 3-yr Core, 1-yr Mid, Spot batch, and OD buffer drops spend from $100k to $58.1k (41.9% ESR)', ok: true },
+        { id: 'B', text: 'Buying a single 1-yr Core Savings Plan lowers monthly spend to $58.1k without using Spot or 3-yr layers', ok: false },
+        { id: 'C', text: 'Putting all $100k into 3-yr contracts raises ESR to 65.0% while preserving an elastic weekend buffer', ok: false },
+        { id: 'D', text: 'Leaving the entire $100k fleet on On-Demand delivers 14.0% ESR once AWS Compute Savings apply automatically', ok: false }
+      ];
+
+      /* Step 2 Data */
+      var pred2Opts = [
+        { id: 'A', text: 'Let every squad buy isolated single-account SPs so each engineering manager keeps local budget autonomy', ok: false },
+        { id: 'B', text: 'Centralized FinOps buying pools commitments across accounts, floating Squad A\'s $15k surplus to cover Squad B', ok: true },
+        { id: 'C', text: 'Require Squad A to keep paying unused hourly SP fees until Squad B opens a separate 1-year contract', ok: false },
+        { id: 'D', text: 'Disable cross-account discount sharing in AWS Organizations so Squad B pays full On-Demand rates all year', ok: false }
+      ];
+
+      /* Step 3 Data */
+      var obs3Opts = [
+        { id: 'A', text: 'Laddering splits one 3-yr cliff into staggered tranches, creating a 25%/yr exit ramp without renewal shocks', ok: true },
+        { id: 'B', text: 'Big-Bang 3-yr buying allows 25% of capacity to roll off every quarter so teams can downsize anytime', ok: false },
+        { id: 'C', text: 'Quarterly laddering locks 100% of the entire fleet onto a single expiration date in Quarter 13', ok: false },
+        { id: 'D', text: 'Both Big-Bang and Quarterly Laddering yield an identical 0%/yr exit ramp across all twelve quarters', ok: false }
+      ];
+
+      /* Step 4 Data */
+      var pred4Opts = [
+        { id: 'A', text: 'Move the Primary Payments DB to Spot VMs for 70% savings and run the stateless ETL batch on On-Demand', ok: false },
+        { id: 'B', text: 'Keep stateless batch on Spot (70% off) and cover the stateful Payments DB with steady 1-yr/3-yr commitments', ok: true },
+        { id: 'C', text: 'Run both workloads on Spot VMs because cloud providers guarantee zero capacity interruptions in production', ok: false },
+        { id: 'D', text: 'Avoid Spot everywhere and buy 3-yr Resource CUDs for bursty overnight stateless jobs that run two hours daily', ok: false }
+      ];
+
+      /* Step 5 Capstone Math */
+      var CORE_OPTS = {
+        od:    { label: 'On-Demand (0%)',             cost: 50000, y3: 0,  ct: 0,     cu: 0 },
+        inst3: { label: '3-yr Instance SP / Res CUD (60%, x86)', cost: 45000, y3: 50, ct: 50000, cu: 25000 },
+        flex1: { label: '1-yr Compute SP / Flex CUD (28%)',      cost: 36000, y3: 0,  ct: 50000, cu: 50000 },
+        flex3: { label: '3-yr Compute SP / Flex CUD (46%)',      cost: 27000, y3: 50, ct: 50000, cu: 50000 }
+      };
+      var MID_OPTS = {
+        od:    { label: 'On-Demand (0%)',             cost: 30000, y3: 0,  ct: 0,     cu: 0 },
+        flex1: { label: '1-yr Compute SP / Flex CUD (28%)',      cost: 21600, y3: 0,  ct: 30000, cu: 30000 },
+        flex3: { label: '3-yr Compute SP / Flex CUD (46%)',      cost: 16200, y3: 30, ct: 30000, cu: 30000 },
+        inst3: { label: '3-yr Instance SP / Res CUD (60%, x86)', cost: 21000, y3: 30, ct: 30000, cu: 21000 }
+      };
+      var PEAK_OPTS = {
+        od:       { label: '100% On-Demand ($20k)',               cost: 20000, slaOk: true,  ct: 0,     cu: 0 },
+        spot_mix: { label: 'Spot Batch $15k (70%) + OD Burst $5k', cost: 9500,  slaOk: true,  ct: 0,     cu: 0 },
+        spot_all: { label: '100% Spot (incl. Stateful Burst)',    cost: 6000,  slaOk: false, ct: 0,     cu: 0 },
+        sp_peak:  { label: '1-yr Compute SP on $20k Peak',        cost: 14400, slaOk: true,  ct: 20000, cu: 15000 }
+      };
+      var GOV_OPTS = {
+        decentral:      { label: 'Decentralized Silos + Big-Bang',    penalty: 5000, govOk: false },
+        central_ladder: { label: 'Centralized Pool + Quarterly Ladder', penalty: 0,    govOk: true }
+      };
+
+      function evalCapstone() {
+        var c = CORE_OPTS[state.cCore];
+        var m = MID_OPTS[state.cMid];
+        var p = PEAK_OPTS[state.cPeak];
+        var g = GOV_OPTS[state.cGov];
+
+        var effCost = c.cost + m.cost + p.cost + g.penalty;
+        var esr = (1 - effCost / 100000) * 100;
+        var commTotal = c.ct + m.ct + p.ct;
+        var commUsed = c.cu + m.cu + p.cu;
+        var util = commTotal > 0 ? (commUsed / commTotal) * 100 : 100;
+        var threeYrPct = c.y3 + m.y3;
+        var slaOk = p.slaOk;
+        var govOk = g.govOk;
+        var passed = esr >= 40.0 && util >= 98.0 && threeYrPct <= 50 && slaOk && govOk;
+        return {
+          c: c, m: m, p: p, g: g,
+          effCost: effCost, esr: esr, util: util, threeYrPct: threeYrPct,
+          slaOk: slaOk, govOk: govOk, passed: passed
+        };
+      }
+
+      /* Step 6 Transfer */
+      var transferOpts = [
+        { id: 'A', text: 'Let every product squad buy unpooled 3-yr Instance SPs to 100% peak before any usage cleanup', ok: false },
+        { id: 'B', text: 'Rightsize first, manage a centralized laddered portfolio by ESR, and amortize commitments into rolling forecasts', ok: true },
+        { id: 'C', text: 'Hold 100% of compute on On-Demand forever so quarterly forecasting never deals with commitment renewals', ok: false },
+        { id: 'D', text: 'Place stateful production payment databases on Spot VMs while covering batch jobs with 3-yr commitments', ok: false }
+      ];
+
+      function renderStage() {
+        var s = state.step;
+        var stTitle = document.getElementById('stageTitle');
+        var stTag = document.getElementById('stageTag');
+        var wrap = document.getElementById('stageContent');
+
+        if (s === 1) {
+          var m1 = S1_MODES[state.s1Mode];
+          stTitle.innerHTML = ICONS.layers + ' Isometric Portfolio "Layer Cake" ($100k/mo OD)';
+          stTag.textContent = m1.tag;
+
+          var hCore = Math.round((m1.core / 100000) * 165);
+          var hMid = Math.round((m1.mid / 100000) * 165);
+          var hBatch = Math.round((m1.batch / 100000) * 165);
+          var hBuf = Math.round((m1.buf / 100000) * 165);
+          var y0 = 236;
+
+          var stackSvg =
+            isoBox(380, y0, 88, 36, hCore, '#6366F1', '#312E81', '#4338CA', '#818CF8') +
+            isoBox(380, y0 - hCore, 88, 36, hMid, '#10B981', '#065F46', '#059669', '#34D399') +
+            isoBox(380, y0 - hCore - hMid, 88, 36, hBatch, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+            isoBox(380, y0 - hCore - hMid - hBatch, 88, 36, hBuf, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA');
+
+          var modeBtns = '';
+          ['od', 'crawl', 'cake'].forEach(function (k, idx) {
+            var bx = 140 + idx * 240;
+            var act = state.s1Mode === k;
+            var lbl = S1_MODES[k].title;
+            modeBtns += '<g class="svg-click" data-s1="' + k + '" role="button" tabindex="0" aria-label="Select ' + lbl + '">' +
+              '<rect x="' + (bx - 82) + '" y="12" width="164" height="28" rx="6" fill="' + (act ? 'rgba(99,102,241,0.25)' : 'rgba(15,23,42,0.45)') + '" stroke="' + (act ? '#818CF8' : '#3E5382') + '" stroke-width="1.4"/>' +
+              '<text x="' + bx + '" y="30" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)" font-weight="600">' + lbl + '</text></g>';
+          });
+
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">OD Equivalent</div><div class="kpi-val num accent">$100,000/mo</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Effective Monthly Cost</div><div class="kpi-val num ' + (m1.eff <= 60000 ? 'savings' : 'warn') + '">' + fmtUsd(m1.eff) + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Portfolio ESR</div><div class="kpi-val num ' + (m1.esr >= 40 ? 'savings' : 'accent') + '">' + m1.esr.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Coverage / Util</div><div class="kpi-val num savings">' + m1.cov + '% / 100%</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 284" role="img" aria-label="Stacked isometric layers showing Core, Mid-Tier, Spot Batch, and On-Demand buffer">' +
+                modeBtns + stackSvg +
+                '<text x="530" y="198" fill="#818CF8" font-size="11.5" font-family="var(--font-mono)">Core ($50k OD -> ' + fmtUsd(m1.core) + ')</text>' +
+                '<text x="530" y="148" fill="#34D399" font-size="11.5" font-family="var(--font-mono)">Mid-Tier ($30k OD -> ' + fmtUsd(m1.mid) + ')</text>' +
+                '<text x="530" y="106" fill="#FBBF24" font-size="11.5" font-family="var(--font-mono)">Batch ($15k OD -> ' + fmtUsd(m1.batch) + ')</text>' +
+                '<text x="530" y="74" fill="#60A5FA" font-size="11.5" font-family="var(--font-mono)">Buffer ($5k OD -> ' + fmtUsd(m1.buf) + ')</text>' +
+                '<text x="380" y="272" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">Height reflects effective monthly cash outlay across all 4 workload layers</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 2) {
+          stTitle.innerHTML = ICONS.pool + ' Centralized Pool vs. Decentralized Silos';
+          stTag.textContent = 'CROSS-ACCOUNT POOLING';
+          var rev = state.pred2Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Squad A Delta</div><div class="kpi-val num warn">-$15,000/mo usage</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Squad B Delta</div><div class="kpi-val num accent">+$15,000/mo growth</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Central Pool Waste</div><div class="kpi-val num savings">' + (rev ? '$0 (100% Floated!)' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 274" role="img" aria-label="Squad A surplus floating through central FinOps billing pool to cover Squad B growth">' +
+                isoBox(155, 206, 52, 24, 82, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+                '<text x="155" y="242" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Squad A (-$15k)</text>' +
+                isoBox(380, 206, 62, 26, 108, '#10B981', '#065F46', '#059669', '#34D399') +
+                '<text x="380" y="242" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Org / Billing Pool</text>' +
+                isoBox(605, 206, 52, 24, 96, '#3B82F6', '#1E3A8A', '#2563EB', '#60A5FA') +
+                '<text x="605" y="242" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Squad B (+$15k)</text>' +
+                (rev ? '<path d="M210 155 Q295 100 322 142" fill="none" stroke="#34D399" stroke-width="3" class="conduit-flow"/>' +
+                       '<path d="M438 142 Q475 100 550 150" fill="none" stroke="#34D399" stroke-width="3" class="conduit-flow"/>' +
+                       '<text x="380" y="54" text-anchor="middle" fill="#34D399" font-size="12.5" font-family="var(--font-mono)" font-weight="700">$15k Commitment Floated Automatically -> $0 Unused Waste</text>'
+                     : '<text x="380" y="54" text-anchor="middle" fill="var(--warn)" font-size="12.5" font-family="var(--font-mono)" font-weight="700">Central Pool Result: ? (Predict first)</text>') +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 3) {
+          var isLadder = state.s3Mode === 'ladder';
+          stTitle.innerHTML = ICONS.ladder + ' 12-Quarter Commitment Expiration Schedule';
+          stTag.textContent = isLadder ? 'QUARTERLY LADDER (25%/YR EXIT)' : 'BIG-BANG CLIFF (0%/YR EXIT)';
+
+          var qBars = '';
+          for (var q = 0; q < 12; q++) {
+            var qx = 64 + q * 54;
+            if (!isLadder) {
+              qBars += isoBox(qx, 224, 15, 7, 118, '#F43F5E', '#881337', '#E11D48', '#FB7185');
+            } else {
+              var t1 = q < 4 ? 30 : 0;
+              var t2 = (q >= 1 && q < 7) ? 30 : 0;
+              var t3 = (q >= 2 && q < 10) ? 30 : 0;
+              var t4 = q >= 3 ? 30 : 0;
+              var base = 224;
+              if (t1) { qBars += isoBox(qx, base, 15, 7, t1, '#34D399', '#065F46', '#059669', '#6EE7B7'); base -= t1; }
+              if (t2) { qBars += isoBox(qx, base, 15, 7, t2, '#60A5FA', '#1E3A8A', '#2563EB', '#93C5FD'); base -= t2; }
+              if (t3) { qBars += isoBox(qx, base, 15, 7, t3, '#818CF8', '#312E81', '#4338CA', '#A5B4FC'); base -= t3; }
+              if (t4) { qBars += isoBox(qx, base, 15, 7, t4, '#FBBF24', '#92400E', '#D97706', '#FDE68A'); }
+            }
+            qBars += '<text x="' + qx + '" y="250" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">Q' + (q + 1) + '</text>';
+          }
+          qBars += '<text x="720" y="168" text-anchor="middle" fill="' + (isLadder ? '#34D399' : '#FB7185') + '" font-size="11" font-family="var(--font-mono)" font-weight="700">' + (isLadder ? 'Smooth' : 'Q13 Cliff!') + '</text>';
+
+          var s3Btns =
+            '<g class="svg-click" data-s3="cliff" role="button" tabindex="0" aria-label="Select Big-Bang Cliff">' +
+              '<rect x="130" y="14" width="210" height="28" rx="6" fill="' + (!isLadder ? 'rgba(244,63,94,0.22)' : 'rgba(15,23,42,0.45)') + '" stroke="' + (!isLadder ? '#FB7185' : '#3E5382') + '" stroke-width="1.4"/>' +
+              '<text x="235" y="32" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)" font-weight="600">1) Big-Bang 3-Yr Cliff</text></g>' +
+            '<g class="svg-click" data-s3="ladder" role="button" tabindex="0" aria-label="Select Quarterly Ladder">' +
+              '<rect x="420" y="14" width="210" height="28" rx="6" fill="' + (isLadder ? 'rgba(16,185,129,0.22)' : 'rgba(15,23,42,0.45)') + '" stroke="' + (isLadder ? '#34D399' : '#3E5382') + '" stroke-width="1.4"/>' +
+              '<text x="525" y="32" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)" font-weight="600">2) Quarterly Ladder</text></g>';
+
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Purchasing Pattern</div><div class="kpi-val" style="font-size:14px">' + (isLadder ? 'Staggered Tranches' : 'Single Monolith') + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Annual Exit Ramp</div><div class="kpi-val num ' + (isLadder ? 'savings' : 'waste') + '">' + (isLadder ? '25% / year' : '0% / year (Y1–Y3)') + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Renewal Risk</div><div class="kpi-val num ' + (isLadder ? 'savings' : 'waste') + '">' + (isLadder ? 'Smoothed' : 'Q13 Price Shock') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 278" role="img" aria-label="12-quarter expiration schedule comparing Big-Bang cliff against staggered tranches">' +
+                s3Btns + qBars +
+                '<text x="380" y="270" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">Each staggered tranche lets FinOps resize, shift cloud, or renew quarterly</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 4) {
+          stTitle.innerHTML = ICONS.bolt + ' Spot / Interruptible VMs vs. Stateful Production SLA';
+          stTag.textContent = 'WORKLOAD PLACEMENT';
+          var rev4 = state.pred4Pick !== null;
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Payments DB ($20k)</div><div class="kpi-val num warn">99.99% Stateful SLA</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">ETL Batch ($15k)</div><div class="kpi-val num savings">Checkpointed Stateless</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Optimal Placement</div><div class="kpi-val num accent">' + (rev4 ? 'DB=SP/CUD · ETL=Spot' : '?') + '</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 272" role="img" aria-label="Comparing Stateful Payments DB on steady SP vs Stateless ETL Batch on Spot">' +
+                isoBox(215, 222, 66, 28, 118, '#6366F1', '#312E81', '#4338CA', '#818CF8') +
+                '<text x="215" y="254" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Payments DB ($20k OD)</text>' +
+                '<text x="215" y="76" text-anchor="middle" fill="#A5B4FC" font-size="11.5" font-family="var(--font-mono)">' + (rev4 ? '1-yr / 3-yr SP (Zero Eviction)' : 'Placement: ?') + '</text>' +
+                isoBox(545, 222, 66, 28, 84, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+                '<text x="545" y="254" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">ETL Batch ($15k OD)</text>' +
+                '<text x="545" y="108" text-anchor="middle" fill="#34D399" font-size="11.5" font-family="var(--font-mono)">' + (rev4 ? 'Spot VMs ($4.5k · 70% Off!)' : 'Placement: ?') + '</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalCapstone();
+          if (ev.passed && !state.completed['5']) markStepDone(5);
+          stTitle.innerHTML = ICONS.crown + ' Capstone: $100k/mo Enterprise Rate Portfolio';
+          stTag.textContent = ev.passed ? 'PORTFOLIO OPTIMIZED' : 'CAPSTONE CHALLENGE';
+
+          var hCore = Math.round((ev.c.cost / 100000) * 165);
+          var hMid = Math.round((ev.m.cost / 100000) * 165);
+          var hPeak = Math.round((ev.p.cost / 100000) * 165);
+          var hPen = Math.round((ev.g.penalty / 100000) * 165);
+          var baseY = 236;
+
+          var capStack =
+            isoBox(280, baseY, 76, 32, hCore, '#6366F1', '#312E81', '#4338CA', '#818CF8') +
+            isoBox(280, baseY - hCore, 76, 32, hMid, '#10B981', '#065F46', '#059669', '#34D399') +
+            isoBox(280, baseY - hCore - hMid, 76, 32, hPeak, ev.slaOk ? '#F59E0B' : '#F43F5E', ev.slaOk ? '#92400E' : '#881337', ev.slaOk ? '#D97706' : '#E11D48', ev.slaOk ? '#FBBF24' : '#FB7185') +
+            (hPen > 0 ? isoBox(280, baseY - hCore - hMid - hPeak, 76, 32, hPen, 'url(#wasteHatch)', 'url(#wasteHatch)', 'url(#wasteHatch)', '#FB7185') : '');
+
+          wrap.innerHTML =
+            '<div class="kpi-strip">' +
+              '<div class="kpi-box"><div class="kpi-label">Effective Monthly Spend</div><div class="kpi-val num ' + (ev.effCost <= 60000 ? 'savings' : 'warn') + '">' + fmtUsd(ev.effCost) + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Portfolio ESR</div><div class="kpi-val num ' + (ev.esr >= 40 ? 'savings' : 'waste') + '">' + ev.esr.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">Utilization %</div><div class="kpi-val num ' + (ev.util >= 98 ? 'savings' : 'waste') + '">' + ev.util.toFixed(1) + '%</div></div>' +
+              '<div class="kpi-box"><div class="kpi-label">3-Yr Lock Share</div><div class="kpi-val num ' + (ev.threeYrPct <= 50 ? 'savings' : 'waste') + '">' + ev.threeYrPct + '%</div></div>' +
+            '</div>' +
+            '<div class="stage-canvas">' +
+              '<svg viewBox="0 0 760 284" role="img" aria-label="Live isometric layer cake of the $100k enterprise commitment portfolio">' +
+                HATCH_DEF + capStack +
+                '<text x="420" y="84" fill="var(--text)" font-size="12" font-family="var(--font-mono)" font-weight="700">Layer Cost Breakdown:</text>' +
+                '<text x="420" y="114" fill="#818CF8" font-size="11.5" font-family="var(--font-mono)">1. Core ($50k OD) -> ' + fmtUsd(ev.c.cost) + '</text>' +
+                '<text x="420" y="140" fill="#34D399" font-size="11.5" font-family="var(--font-mono)">2. Mid ($30k OD)  -> ' + fmtUsd(ev.m.cost) + '</text>' +
+                '<text x="420" y="166" fill="' + (ev.slaOk ? '#FBBF24' : '#FB7185') + '" font-size="11.5" font-family="var(--font-mono)">3. Peak ($20k OD) -> ' + fmtUsd(ev.p.cost) + (ev.slaOk ? '' : ' (SLA BREACH!)') + '</text>' +
+                '<text x="420" y="192" fill="' + (ev.govOk ? '#34D399' : '#FB7185') + '" font-size="11.5" font-family="var(--font-mono)">4. Gov Penalty    -> ' + fmtUsd(ev.g.penalty) + (ev.govOk ? ' (Pooled + Ladder)' : ' (Silo Waste!)') + '</text>' +
+                '<text x="380" y="272" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">Constraints: Core shifts 50% to ARM in M6 · CFO caps 3-Yr lock <= 50% · $5k Peak burst is stateful</text>' +
+              '</svg>' +
+            '</div>';
+          return;
+        }
+
+        stTitle.innerHTML = ICONS.check + ' Enterprise Rate Optimization Lifecycle';
+        stTag.textContent = 'CAPSTONE DEBRIEF';
+        wrap.innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">North Star</div><div class="kpi-val num savings">Portfolio ESR</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Buying Governance</div><div class="kpi-val num accent">Central + Laddered</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Reporting Tie-In</div><div class="kpi-val num warn">EffectiveCost</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 760 256" role="img" aria-label="Closed-loop FinOps rate portfolio combining Usage Cleanup, Layered Commitments, and Amortized Forecasting">' +
+              isoBox(155, 200, 56, 25, 86, '#F59E0B', '#92400E', '#D97706', '#FBBF24') +
+              '<text x="155" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Rightsize Usage</text>' +
+              '<line x1="215" y1="164" x2="318" y2="164" stroke="#FBBF24" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(380, 200, 56, 25, 104, '#6366F1', '#312E81', '#4338CA', '#818CF8') +
+              '<text x="380" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Laddered Layer Cake</text>' +
+              '<line x1="440" y1="164" x2="543" y2="164" stroke="#818CF8" stroke-width="2.5" class="conduit-flow"/>' +
+              isoBox(605, 200, 56, 25, 114, '#10B981', '#065F46', '#059669', '#34D399') +
+              '<text x="605" y="236" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Amortized Forecast</text>' +
+            '</svg>' +
+          '</div>';
+      }
+
+      function renderStepPane() {
+        var s = state.step;
+        var el = document.getElementById('stepBody');
+
+        if (s === 1) {
+          var seenAll = state.s1Seen.od && state.s1Seen.crawl && state.s1Seen.cake;
+          var obsHtml = obs1Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs1Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs1="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">The Commitment "Layer Cake" Portfolio</h2>' +
+            '<p class="step-copy">A <code>$100k/mo</code> fleet combines steady Core (<code>$50k</code>), elastic Mid-Tier (<code>$30k</code>), stateless Batch (<code>$15k</code>), and burst Buffer (<code>$5k</code>). Inspect how Run teams layer instruments.</p>' +
+            taskBannerHtml(1, 'Click all 3 portfolio modes below (or on the SVG stage), then complete the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s1="od" aria-pressed="' + (state.s1Mode === 'od') + '">1) 100% On-Demand</button>' +
+              '<button type="button" class="seg-btn" data-s1="crawl" aria-pressed="' + (state.s1Mode === 'crawl') + '">2) Single 1-Yr Core SP</button>' +
+              '<button type="button" class="seg-btn" data-s1="cake" aria-pressed="' + (state.s1Mode === 'cake') + '">3) Run Layer Cake</button>' +
+            '</div></div>' +
+            (seenAll ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obsHtml + '</div>' : '<div class="feedback-box info">Inspect all 3 portfolio modes above to unlock the observation check.</div>') +
+            (state.obs1Pick ? '<div class="feedback-box ' + (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok ? 'Exact! Matching 3-yr Core, 1-yr Mid, Spot batch, and OD buffer cuts spend by $41,900/mo (41.9% ESR) at 100% Utilization.' : 'Check the Run Layer Cake KPI strip: effective monthly cost drops from $100,000 to $58,100 (41.9% ESR).') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 2) {
+          var opts2 = pred2Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred2Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred2="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">Centralized FinOps Buying vs. Account Silos</h2>' +
+            '<p class="step-copy">Squad A shrinks compute by <code>-$15k/mo</code> just as Squad B grows by <code>+$15k/mo</code>. Should each squad buy isolated single-account SPs, or should FinOps pool centrally?</p>' +
+            taskBannerHtml(2, 'Predict how centralized commitment purchasing impacts cross-squad utilization before revealing.') +
+            '<div class="options-list">' + opts2 + '</div>' +
+            (state.pred2Pick ? '<div class="feedback-box ' + (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok ? 'Spot on! Centralized buying at the AWS Organization / GCP Billing Account level lets unused commitments float automatically between teams.' : 'Decentralized siloed buying leaves Squad A burning unused commitment fees while Squad B pays full On-Demand rates!') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 3) {
+          var seen3 = state.s3Seen.cliff && state.s3Seen.ladder;
+          var obs3Html = obs3Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.obs3Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-obs3="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge">Guided Visual Task</span>' +
+            '<h2 class="step-h2">Laddered Expirations vs. Big-Bang Cliff</h2>' +
+            '<p class="step-copy">Buying your entire 3-year portfolio on one day creates a single Q13 expiration cliff. Toggle between Big-Bang and Quarterly Laddering to inspect the exit ramp.</p>' +
+            taskBannerHtml(3, 'Toggle both expiration strategies below (or on the SVG stage), then answer the Visual Observation Check.') +
+            '<div class="action-panel"><div class="seg-group">' +
+              '<button type="button" class="seg-btn" data-s3="cliff" aria-pressed="' + (state.s3Mode === 'cliff') + '">1) Big-Bang 3-Yr Cliff</button>' +
+              '<button type="button" class="seg-btn" data-s3="ladder" aria-pressed="' + (state.s3Mode === 'ladder') + '">2) Quarterly Ladder</button>' +
+            '</div></div>' +
+            (seen3 ? '<div class="sub-label" style="margin-bottom:6px">VISUAL OBSERVATION CHECK</div><div class="options-list">' + obs3Html + '</div>' : '<div class="feedback-box info">Inspect both Big-Bang and Quarterly Ladder modes above to unlock the observation check.</div>') +
+            (state.obs3Pick ? '<div class="feedback-box ' + (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'ok' : 'err') + '">' +
+              (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok ? 'Correct! Staggering purchases creates regular 25%/yr exit ramps to resize, switch clouds, or adjust terms without renewal shocks.' : 'Look at the Annual Exit Ramp KPI box: Big-Bang traps you at 0%/yr exit until Q13, while Laddering unlocks 25%/yr.') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 4) {
+          var opts4 = pred4Opts.map(function (o) {
+            var cls = 'option-btn';
+            if (state.pred4Pick === o.id) cls += o.ok ? ' correct' : ' wrong';
+            return '<button type="button" class="' + cls + '" data-pred4="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+          }).join('');
+          el.innerHTML =
+            '<span class="beat-badge predict">Predict Before Reveal</span>' +
+            '<h2 class="step-h2">Spot / Interruptible VMs vs. Stateful SLA</h2>' +
+            '<p class="step-copy">Spot / Preemptible VMs cut compute by <code>70%</code>, with 30–120s reclamation notices. How should you pair your <code>99.99%</code> Payments DB and checkpointed ETL Batch?</p>' +
+            taskBannerHtml(4, 'Predict the safe rate placement before revealing the workload pairing.') +
+            '<div class="options-list">' + opts4 + '</div>' +
+            (state.pred4Pick ? '<div class="feedback-box ' + (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'ok' : 'err') + '">' +
+              (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok ? 'Right! Spot belongs exclusively on fault-tolerant, stateless, or checkpointed workloads—never single-node stateful production databases.' : 'Spot capacity can be reclaimed on short notice. Putting a 99.99% stateful Payments DB on Spot violates reliability for rate savings!') +
+            '</div>' : '');
+          return;
+        }
+
+        if (s === 5) {
+          var ev = evalCapstone();
+          if (ev.passed && !state.completed['5']) markStepDone(5);
+          el.innerHTML =
+            '<span class="beat-badge challenge">Capstone Hardening Challenge</span>' +
+            '<h2 class="step-h2">Architect the $100k/mo Rate Portfolio</h2>' +
+            '<p class="step-copy">Core (<code>$50k</code>) migrates <strong>50% x86→ARM in Month 6</strong>. Mid-Tier (<code>$30k</code>) is steady, and CFO caps <strong>3-yr lock &le; 50%</strong>. Peak (<code>$20k</code>) has <code>$15k</code> stateless batch + <code>$5k</code> stateful burst. Hit <code>ESR &ge; 40%</code> and <code>Util &ge; 98%</code>.</p>' +
+            taskBannerHtml(5, 'Configure all 4 portfolio layers below to pass ESR, Utilization, 3-Yr Cap, SLA, and Governance gates.') +
+            '<div class="gate-row">' +
+              '<span class="gate-chip ' + (ev.esr >= 40 ? 'pass' : '') + '">ESR >= 40% (' + ev.esr.toFixed(1) + '%)</span>' +
+              '<span class="gate-chip ' + (ev.util >= 98 ? 'pass' : '') + '">Util >= 98% (' + ev.util.toFixed(1) + '%)</span>' +
+              '<span class="gate-chip ' + (ev.threeYrPct <= 50 ? 'pass' : '') + '">3-Yr <= 50% (' + ev.threeYrPct + '%)</span>' +
+              '<span class="gate-chip ' + (ev.slaOk && ev.govOk ? 'pass' : '') + '">SLA &amp; Gov (' + (ev.slaOk && ev.govOk ? 'OK' : 'FAIL') + ')</span>' +
+            '</div>' +
+            '<div class="action-panel">' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.layers + ' 1. CORE LAYER ($50k/mo · 50% ARM SHIFT M6)</div><div class="seg-group">' +
+                Object.keys(CORE_OPTS).map(function (k) {
+                  return '<button type="button" class="seg-btn" data-cc="' + k + '" aria-pressed="' + (state.cCore === k) + '">' + CORE_OPTS[k].label + '</button>';
+                }).join('') +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.ladder + ' 2. MID-TIER LAYER ($30k/mo · CFO 3-YR CAP <= 50%)</div><div class="seg-group">' +
+                Object.keys(MID_OPTS).map(function (k) {
+                  return '<button type="button" class="seg-btn" data-cm="' + k + '" aria-pressed="' + (state.cMid === k) + '">' + MID_OPTS[k].label + '</button>';
+                }).join('') +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.bolt + ' 3. PEAK &amp; BATCH ($15k STATELESS + $5k STATEFUL BURST)</div><div class="seg-group">' +
+                Object.keys(PEAK_OPTS).map(function (k) {
+                  return '<button type="button" class="seg-btn" data-cp="' + k + '" aria-pressed="' + (state.cPeak === k) + '">' + PEAK_OPTS[k].label + '</button>';
+                }).join('') +
+              '</div></div>' +
+              '<div class="lever-block"><div class="lever-head">' + ICONS.pool + ' 4. GOVERNANCE &amp; PURCHASING MODEL</div><div class="seg-group">' +
+                Object.keys(GOV_OPTS).map(function (k) {
+                  return '<button type="button" class="seg-btn" data-cg="' + k + '" aria-pressed="' + (state.cGov === k) + '">' + GOV_OPTS[k].label + '</button>';
+                }).join('') +
+              '</div></div>' +
+            '</div>' +
+            '<div class="feedback-box ' + (ev.passed ? 'ok' : 'err') + '">' +
+              (ev.passed ? '<strong>Capstone Passed!</strong> Effective spend <strong>$58,100/mo</strong> (<strong>41.9% ESR</strong>), <strong>100.0%</strong> Utilization, <strong>50%</strong> 3-yr cap respected, zero SLA breaches, and pooled laddered governance!' :
+                'Check failing gates: ' + (!ev.govOk ? 'decentralized silos add $5k waste; ' : '') + (!ev.slaOk ? 'putting the $5k stateful burst on Spot breaches SLA; ' : '') + (ev.threeYrPct > 50 ? '3-yr lock exceeds CFO 50% cap; ' : '') + (ev.util < 98 ? 'x86-locked or peak commitments strand unused capacity; ' : '') + (ev.esr < 40 ? 'ESR must reach >= 40.0%.' : '')) +
+            '</div>' +
+            '<div class="hints-wrap">' +
+              '<details class="hint-item" data-tier="1"><summary>Hint 1 (Nudge): Match Flexibility &amp; Term to Risk</summary><p>Use your 50% 3-yr budget on the steady Core layer—but make sure it survives the Month 6 x86-to-ARM migration.</p></details>' +
+              '<details class="hint-item" data-tier="2"><summary>Hint 2 (Diagnostic): Mid-Tier &amp; Peak Placement</summary><p>Since Core already uses the full 50% 3-yr cap, Mid-Tier needs a 1-yr Flexible SP/CUD. On Peak, put only the $15k stateless batch on Spot and leave the $5k stateful burst on On-Demand.</p></details>' +
+              '<details class="hint-item" data-tier="3"><summary>Hint 3 (Walkthrough): Exact Winning Portfolio</summary><p><code>Core: 3-yr Compute SP / Flex CUD (46%)</code> + <code>Mid: 1-yr Compute SP / Flex CUD (28%)</code> + <code>Peak: Spot Batch $15k + OD Burst $5k</code> + <code>Gov: Centralized Pool + Quarterly Ladder</code> = <code>$58,100/mo (41.9% ESR)</code>.</p></details>' +
+            '</div>';
+          return;
+        }
+
+        var trHtml = transferOpts.map(function (o) {
+          var cls = 'option-btn';
+          if (state.transferPick === o.id) cls += o.ok ? ' correct' : ' wrong';
+          return '<button type="button" class="' + cls + '" data-tr="' + o.id + '"><strong>' + o.id + '.</strong> ' + o.text + '</button>';
+        }).join('');
+        el.innerHTML =
+          '<span class="beat-badge debrief">Capstone Debrief &amp; Transfer</span>' +
+          '<h2 class="step-h2">Connecting the Full 1-Day FinOps Loop</h2>' +
+          '<p class="step-copy">You have completed all 11 labs across Inform, Optimize, and Operate. Which operating model ties rate strategy back into engineering accountability and forecasting?</p>' +
+          taskBannerHtml(6, 'Answer the final capstone transfer check to complete Lab 11.') +
+          '<div class="options-list">' + trHtml + '</div>' +
+          (state.transferPick ? '<div class="feedback-box ' + (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'ok' : 'err') + '">' +
+            (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok ? 'Workshop complete! Rightsizing first, managing a centralized laddered portfolio by ESR, and rolling EffectiveCost into driver-based forecasts is Run-grade FinOps.' : 'Avoid siloed 3-yr over-commitment and Spot on stateful DBs—combine centralized laddered portfolios with amortized EffectiveCost.') +
+          '</div>' : '') +
+          '<div class="takeaway-card">' +
+            '<h3>Lab 11 Capstone Takeaway — Commitment Portfolio Strategy</h3>' +
+            '<ul>' +
+              '<li><strong>Build a Layer Cake Portfolio</strong>: 3-yr Flexible Core + 1-yr Flexible Mid-Tier + Spot Stateless Batch + On-Demand Elastic Buffer.</li>' +
+              '<li><strong>Centralize Purchasing &amp; Pool Across Accounts</strong>: Let AWS Organizations / GCP Billing Accounts float surplus commitments automatically.</li>' +
+              '<li><strong>Ladder Expirations Quarterly</strong>: Replace Big-Bang 3-yr renewal cliffs with staggered tranches providing steady exit ramps.</li>' +
+              '<li><strong>Match Spot to Fault-Tolerant Workloads</strong>: Capture 70% batch discounts without risking stateful production SLAs.</li>' +
+            '</ul>' +
+            '<div class="no-print" style="display:flex;gap:8px;margin-top:12px">' +
+              '<button type="button" class="btn btn-primary" id="printCardBtn">' + ICONS.print + ' Print Takeaway Card</button>' +
+              '<button type="button" class="btn" id="restartBtn">Restart lab</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderChrome() {
+        var pills = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          var cls = 'step-pill';
+          if (state.visited[String(i)]) cls += ' visited';
+          if (state.completed[String(i)]) cls += ' done';
+          pills += '<button type="button" class="' + cls + '" data-step="' + i + '" ' + (state.step === i ? 'aria-current="step"' : '') + '>0' + i + (state.completed[String(i)] ? ' ✓' : '') + '</button>';
+        }
+        document.getElementById('stepPills').innerHTML = pills;
+        document.getElementById('stepCounter').textContent = 'Step ' + state.step + ' of ' + TOTAL_STEPS;
+        document.getElementById('prevBtn').disabled = state.step <= 1;
+        document.getElementById('nextSlot').innerHTML = state.step < TOTAL_STEPS
+          ? '<button type="button" class="btn btn-primary" id="nextBtn">Next step ' + ICONS.arrowRight + '</button>'
+          : '<button type="button" class="btn btn-primary" id="finishBtn">' + ICONS.check + ' Complete</button>';
+      }
+
+      function renderAll() { applyTheme(); renderChrome(); renderStage(); renderStepPane(); }
+
+      function goToStep(n) {
+        if (n < 1 || n > TOTAL_STEPS) return;
+        state.step = n; state.visited[String(n)] = true; saveState();
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('step', String(n));
+          history.replaceState(null, '', url.toString());
+        } catch (e) {}
+        renderAll();
+      }
+
+      document.getElementById('brandIcon').innerHTML = ICONS.layers;
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState(); applyTheme();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        var btn = document.getElementById('resetBtn');
+        if (!resetConfirmPending) {
+          resetConfirmPending = true; btn.textContent = 'Confirm Reset'; btn.classList.add('btn-danger');
+          resetTimer = setTimeout(function () { resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger'); }, 3000);
+        } else {
+          clearTimeout(resetTimer); resetConfirmPending = false; btn.textContent = 'Reset'; btn.classList.remove('btn-danger');
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1);
+        }
+      });
+
+      document.getElementById('stepPills').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-step]');
+        if (b) goToStep(parseInt(b.getAttribute('data-step'), 10));
+      });
+      document.getElementById('prevBtn').addEventListener('click', function () { goToStep(state.step - 1); });
+      document.getElementById('nextSlot').addEventListener('click', function (e) {
+        if (e.target.closest('#nextBtn')) goToStep(state.step + 1);
+        if (e.target.closest('#finishBtn')) { markStepDone(6); renderAll(); }
+      });
+
+      function handleInteractiveClick(target) {
+        var s1 = target.closest('[data-s1]');
+        if (s1) { state.s1Mode = s1.getAttribute('data-s1'); state.s1Seen[state.s1Mode] = true; saveState(); renderAll(); return true; }
+        var s3 = target.closest('[data-s3]');
+        if (s3) { state.s3Mode = s3.getAttribute('data-s3'); state.s3Seen[state.s3Mode] = true; saveState(); renderAll(); return true; }
+        return false;
+      }
+
+      document.getElementById('stageContent').addEventListener('click', function (e) {
+        handleInteractiveClick(e.target);
+      });
+      document.getElementById('stageContent').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (handleInteractiveClick(e.target)) e.preventDefault();
+        }
+      });
+
+      document.getElementById('stepBody').addEventListener('click', function (e) {
+        if (handleInteractiveClick(e.target)) return;
+        var obs1 = e.target.closest('[data-obs1]');
+        if (obs1) {
+          state.obs1Pick = obs1.getAttribute('data-obs1');
+          if (obs1Opts.find(function (x) { return x.id === state.obs1Pick; }).ok) markStepDone(1);
+          saveState(); renderAll(); return;
+        }
+        var p2 = e.target.closest('[data-pred2]');
+        if (p2) {
+          state.pred2Pick = p2.getAttribute('data-pred2');
+          if (pred2Opts.find(function (x) { return x.id === state.pred2Pick; }).ok) markStepDone(2);
+          saveState(); renderAll(); return;
+        }
+        var obs3 = e.target.closest('[data-obs3]');
+        if (obs3) {
+          state.obs3Pick = obs3.getAttribute('data-obs3');
+          if (obs3Opts.find(function (x) { return x.id === state.obs3Pick; }).ok) markStepDone(3);
+          saveState(); renderAll(); return;
+        }
+        var p4 = e.target.closest('[data-pred4]');
+        if (p4) {
+          state.pred4Pick = p4.getAttribute('data-pred4');
+          if (pred4Opts.find(function (x) { return x.id === state.pred4Pick; }).ok) markStepDone(4);
+          saveState(); renderAll(); return;
+        }
+        var cc = e.target.closest('[data-cc]');
+        if (cc) { state.cCore = cc.getAttribute('data-cc'); saveState(); renderAll(); return; }
+        var cm = e.target.closest('[data-cm]');
+        if (cm) { state.cMid = cm.getAttribute('data-cm'); saveState(); renderAll(); return; }
+        var cp = e.target.closest('[data-cp]');
+        if (cp) { state.cPeak = cp.getAttribute('data-cp'); saveState(); renderAll(); return; }
+        var cg = e.target.closest('[data-cg]');
+        if (cg) { state.cGov = cg.getAttribute('data-cg'); saveState(); renderAll(); return; }
+        var tr = e.target.closest('[data-tr]');
+        if (tr) {
+          state.transferPick = tr.getAttribute('data-tr');
+          if (transferOpts.find(function (x) { return x.id === state.transferPick; }).ok) markStepDone(6);
+          saveState(); renderAll(); return;
+        }
+        if (e.target.closest('#printCardBtn')) { window.print(); return; }
+        if (e.target.closest('#restartBtn')) {
+          var t = state.theme; safeDel(STORAGE_KEY);
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE)); state.theme = t; saveState(); goToStep(1); return;
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var tg = e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.target.isContentEditable) return;
+        if (e.key === 'ArrowRight' && state.step < TOTAL_STEPS) goToStep(state.step + 1);
+        if (e.key === 'ArrowLeft' && state.step > 1) goToStep(state.step - 1);
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
