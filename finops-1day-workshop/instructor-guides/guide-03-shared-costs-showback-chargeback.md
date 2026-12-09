@@ -4,13 +4,13 @@
 - **Workshop Slot**: `10:00 – 10:25` (**25 minutes** total: `2m` setup · `15m` hands-on · `8m` live debrief)
 - **Lab File**: [lab-03-shared-costs-showback-chargeback.html](../labs/lab-03-shared-costs-showback-chargeback.html)
 - **KodeKloud FOCP Alignment**: Section 4 (*Shared Cost Allocation*) & Section 6 (*Chargeback vs. Showback Models*)
-- **Core Mental Model**: *Shared costs must follow real consumption drivers (telemetry or proportional spend)—and organizations should build trust with Showback before enforcing GL Chargeback.*
+- **Core Mental Model**: *Shared costs must follow real consumption drivers (telemetry or proportional spend)—and organizations should build trust with Showback before enforcing General Ledger Chargeback.*
 
 ---
 
 ## 2. Why Students Get Stuck Here
 1. **"Even Split Is Fair Because Everyone Uses the Cluster"**: Engineers underappreciate how a `$2,000` flat split doubles a `$2,000` small team's bill (`+100%`) and drives them to build shadow clusters.
-2. **Showback vs. Chargeback Confusion**: Many students think Showback means "no action is taken." Emphasize that Showback drives **15–20% behavioral cost savings** just from visibility, without requiring Finance GL integration.
+2. **Showback vs. Chargeback Confusion**: Many students think Showback means "no action is taken." Emphasize that Showback drives **15–20% behavioral cost savings** just from visibility, without requiring Finance General Ledger integration.
 3. **Why Chargeback Fails Early**: Debiting budgets when `40%+` of spend is unallocated causes endless disputes between Finance and Engineering.
 
 ---
@@ -23,10 +23,10 @@
 - **Step 2 (Predict — Small-Team Revolt)**:
   - *Key*: **B** (*The small Data team spins up their own unshared shadow cluster to dodge the +100% tax*).
 - **Step 3 (Guided Visual Task — Showback vs. Chargeback Ledger Flow)**:
-  - *Demo*: Toggle **Showback** → **Chargeback** and point to the 3rd isometric node (`GL Budget Debit`) lighting up amber alongside `90%+` required tag accuracy.
-  - *Observation Check Key*: **A** (*Chargeback activates the Finance GL Budget Debit stage and demands 90%+ allocation accuracy*).
+  - *Demo*: Toggle **Showback** → **Chargeback** and point to the 3rd isometric node (`General Ledger Budget Debit`) lighting up amber alongside `90%+` required tag accuracy.
+  - *Observation Check Key*: **A** (*Chargeback activates the Finance General Ledger Budget Debit stage and demands 90%+ allocation accuracy*).
 - **Step 4 (Predict — Premature Chargeback)**:
-  - *Key*: **B** (*Teams dispute inaccurate GL debits and lose trust because unallocated data is unreliable*).
+  - *Key*: **B** (*Teams dispute inaccurate General Ledger debits and lose trust because unallocated data is unreliable*).
 - **Step 5 (Hardening Challenge — Policy Builder)**:
   - `Shared K8s Pool ($4,000)` → **Telemetry** (Data = `$400`)
   - `Enterprise Support ($2,000)` → **Proportional** (Data = `$333`)

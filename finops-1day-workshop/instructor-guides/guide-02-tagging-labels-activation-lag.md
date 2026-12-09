@@ -27,7 +27,7 @@
   - *Observation Check Key*: **A** (*Dedicated projects or accounts catch `$1,450` of untaggable egress and snapshot fees automatically*).
 - **Step 4 (Predict — Case Sensitivity & GCP Labels)**:
   - *Key*: **B** (*AWS treats `team` and `Team` as separate keys, leaving S3 unallocated under `team`*).
-- **Step 5 (Hardening Challenge — Clickable HCL Tokens)**:
+- **Step 5 (Hardening Challenge — Multi-Cloud HCL Blocks)**:
   - `aws_s3_bucket.search_index.tags` → `{ team = "search" }`
   - `aws_dynamodb_table.orders.tags` → `{ team = "checkout" }`
   - `aws_nat_gateway.edge.tags` → `{ team = "checkout" }`

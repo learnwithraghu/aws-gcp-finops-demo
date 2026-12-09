@@ -35,4 +35,4 @@ Every lab is a **100% standalone, zero-CDN, single-page HTML file** with 2.5D is
 1. **Share File (`1 min`)**: Drop the standalone `.html` file directly into Zoom/Teams chat (or link via GitHub Pages). Students double-click to open locally—zero installs, zero cloud credentials, works offline.
 2. **Setup & Framing (`2 min`)**: Share your screen on Step 1 and state the single mental model before students begin.
 3. **Solo / Breakout Hands-On (`12–18 min`)**: Let students work through Steps 1–6 using the Visual Observation Checks and 3-tier opt-in hints while you run the Zoom chat poll from the Instructor Guide.
-4. **Live Debrief (`5–8 min`)**: Share your screen on Step 5 (Hardening Challenge), ask a student to explain *why* the trap failed, and walk through the Step 6 Takeaway Card.
+4. **Live Debrief (`5–8 min`)**: Share your screen on Step 5 (Hardening Challenge), ask a student to explain *why* the trap failed, and walk through the Step 6 Transfer Check.

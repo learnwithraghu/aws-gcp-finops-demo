@@ -28,8 +28,8 @@
 - **Step 4 (Predict — Friday 18:00 Plateau Forensics)**:
   - *Key*: **A** (*Daily emails wait 24–48h for billing export AND a flat hourly plateau means a looping/provisioned resource burning `$8,820`*).
 - **Step 5 (Hardening Challenge — Composite Rule & Drill-Down)**:
-  - **Part A (Composite Rule Tuning)**: Set `% Threshold` between `10%–22%` and `Minimum $ Floor` between `$20–$45` (for example `15%` and `$30`). Both `staging-api` (`+$48`, `+24%`) and `prod-bq` (`+$480`, `+26%`) turn emerald `CAUGHT!`, while `dev-sandbox` (`+$14`) and `test-runner` (`+$18`) stay suppressed.
-  - **Part B (3-Click Drill-Down)**: `BigQuery` → `On-Demand Analysis` → `dashboard_v3`.
+  - **Part A (Composite Rule Tuning)**: Set `% Threshold` to `≤ 25%` and `Minimum $ Floor` between `$20–$60` (for example `20%` and `$30`). Both `staging-api` (`+$60`, `+25%`) and `prod-bq` (`+$480`, `+30%`) turn emerald `CAUGHT!`, while `dev-sandbox` (`+$12`) and `test-runner` (`+$15`) stay suppressed.
+  - **Part B (3-Click Drill-Down)**: `BigQuery (+$465)` → `On-Demand Analysis (+$450)` → `dashboard_v3 (+$430)`.
 - **Step 6 (Transfer Check — Closed-Loop Operations)**:
   - *Key*: **B** (*Route composite (`% + $` floor) same-weekday alerts straight to the owning squad Slack channel with a runbook*).
 
@@ -37,7 +37,7 @@
 
 ## 4. Virtual Facilitation Prompts (Zoom / Teams Chat)
 - **Before Step 1**: *"Raise a hand or type in chat: how many of you have muted an AWS/GCP budget Slack channel because Monday batch jobs kept paging you?"*
-- **During Step 5**: *"Why did setting the `$` floor to `$100` fail the challenge even though `prod-bq` fired? Look at `staging-api`: `+$48/day` is a `$1,440/month` leak hiding right under a `$100` floor."*
+- **During Step 5**: *"Why did setting the `$` floor to `$80` fail the challenge even though `prod-bq` fired? Look at `staging-api`: `+$60/day` is a `$1,800/month` leak hiding right under an `$80` floor."*
 
 ---
 
