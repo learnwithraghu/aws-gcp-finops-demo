@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Telemetry Rightsizing &amp; P95/P99 Headroom — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .step-pill:disabled { opacity: 0.42; cursor: not-allowed; }
+    .step-pill:disabled:hover { border-color: var(--border); color: var(--text-muted); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.predict { background-color: var(--warn-soft); color: var(--warn); }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    .fleet-card {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--code-bg); margin-bottom: 10px;
+    }
+    .fleet-card.inspected { border-color: var(--accent); }
+    .fleet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+    .inspect-btn {
+      padding: 3px 8px; font-size: 11.5px; font-family: var(--font-mono);
+      border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .inspect-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Telemetry Rightsizing &amp; P95/P99 Headroom</div>
+          <div class="phase-tag">Section 5 &middot; Optimize Usage (Lab 5C)</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">TELEMETRY</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 4</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="disclaimer">Simulated prices are realistic educational baselines (USD), not live provider quotes.</p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'sec5c-rightsizing-telemetry';
+      var TOTAL_STEPS = 4;
+      var fmtUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      var ICONS = {
+        cpu: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      var FLEET_ITEMS = [
+        {
+          id: 'api', name: 'api-prod (4x nodes)', note: 'Stateless Go API, ARM-ready, P95 CPU 28%, P95 RAM 34%',
+          cpu: [20, 24, 28, 25, 22, 26, 27, 22], ram: [30, 32, 34, 33, 31, 33, 34, 31],
+          options: [
+            { id: 'c6i', label: 'c6i.2xlarge ($992.80)', cost: 992.80, breach: null },
+            { id: 'm6i', label: 'm6i.large ($280.32)', cost: 280.32, breach: null },
+            { id: 'm6g', label: 'm6g.large ARM ($224.84)', cost: 224.84, breach: null },
+            { id: 't3m', label: 't3.micro ($30.36)', cost: 30.36, breach: 'api-prod hits CPU throttle & 1 GB OOM under traffic' }
+          ]
+        },
+        {
+          id: 'batch', name: 'batch-etl-01 (1x node)', note: '12% avg CPU, BUT nightly 02:00 UTC ETL spikes to 15.0 GB RAM (94% of 16 GB)!',
+          cpu: [8, 10, 42, 11, 9, 8, 10, 9], ram: [18, 20, 94, 24, 19, 18, 20, 18],
+          options: [
+            { id: 'r6i', label: 'r6i.large 16GB 24/7 ($91.98)', cost: 91.98, breach: null },
+            { id: 'm6i', label: 'm6i.large 8GB ($70.08)', cost: 70.08, breach: 'batch-etl-01 OOMKills at 02:00 UTC (needs 15 GB RAM!)' },
+            { id: 'park', label: 'Park nights ($27.59)', cost: 27.59, breach: 'batch-etl-01 misses its 02:00 UTC nightly ETL SLA!' }
+          ]
+        },
+        {
+          id: 'search', name: 'search-workers (2x nodes)', note: 'ARM-compatible workers; P95 CPU 26%, P95 RAM 38% (needs >= 4 GB RAM)',
+          cpu: [18, 22, 26, 24, 20, 23, 25, 19], ram: [31, 34, 38, 36, 33, 35, 37, 32],
+          options: [
+            { id: 'c6i', label: 'c6i.2xlarge ($496.40)', cost: 496.40, breach: null },
+            { id: 'm6i', label: 'm6i.large ($140.16)', cost: 140.16, breach: null },
+            { id: 'm6g', label: 'm6g.large ARM ($112.42)', cost: 112.42, breach: null },
+            { id: 't3m', label: 't3.micro ($15.18)', cost: 15.18, breach: 'search-workers OOMKill on index load (1 GB RAM < 4 GB)' }
+          ]
+        },
+        {
+          id: 'bastion', name: 'bastion-ops (1x node)', note: 'SSH jumpbox; P95 CPU 6%, P95 RAM 18% (safe on 1 GB RAM)',
+          cpu: [4, 5, 6, 5, 4, 5, 6, 4], ram: [14, 16, 18, 17, 15, 16, 18, 15],
+          options: [
+            { id: 'm6i', label: 'm6i.large ($70.08)', cost: 70.08, breach: null },
+            { id: 't3m', label: 't3.micro ($7.59)', cost: 7.59, breach: null }
+          ]
+        }
+      ];
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { window.localStorage.removeItem(k); } catch (_) {} }
+
+      function loadState() {
+        var def = { lastStep: 1, visitedSteps: [1], completedSteps: {}, predictions: {}, challengePassed: false, hintsUsed: 0, completedAt: null };
+        var raw = safeGet('finops-lab:' + LESSON_ID);
+        if (!raw) return def;
+        try { return Object.assign(def, JSON.parse(raw)); } catch (_) { return def; }
+      }
+
+      var state = loadState();
+      var ui = {
+        step: 1,
+        s1Inst: 'c6i.2xlarge',
+        s1Visited: { 'c6i.2xlarge': true },
+        s1Storage: 'gp2',
+        s1Sched: '24x7',
+        chSel: { api: 'c6i', batch: 'r6i', search: 'c6i', bastion: 'm6i' },
+        inspectedId: 'batch',
+        chRan: false
+      };
+
+      function maxUnlockedStep() {
+        var step = 1;
+        while (step < TOTAL_STEPS && state.completedSteps[String(step)]) {
+          step++;
+        }
+        return step;
+      }
+
+      function getInitialStep() {
+        var maxStep = maxUnlockedStep();
+        var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
+        if (!isNaN(q) && q >= 1 && q <= maxStep) return q;
+        return (state.lastStep >= 1 && state.lastStep <= maxStep) ? state.lastStep : 1;
+      }
+      function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
+      function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#0B1020' : '#F4F6FA');
+        document.getElementById('themeToggle').innerHTML = (t === 'dark' ? ICONS.sun + ' Light' : ICONS.moon + ' Dark');
+      }
+      var theme = safeGet('finops-lab:theme') || 'dark';
+      applyTheme(theme);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        safeSet('finops-lab:theme', theme);
+        applyTheme(theme);
+      });
+      document.getElementById('brandIcon').innerHTML = ICONS.cpu;
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
+        if (h <= 0) return '';
+        var p = {
+          bf: [cx, baseY + ry], br: [cx + rx, baseY], bb: [cx, baseY - ry], bl: [cx - rx, baseY],
+          tf: [cx, baseY + ry - h], tr: [cx + rx, baseY - h], tb: [cx, baseY - ry - h], tl: [cx - rx, baseY - h]
+        };
+        function pts(arr) { return arr.map(function (pt) { return pt[0] + ',' + pt[1]; }).join(' '); }
+        return '<g>' +
+          '<polygon points="' + pts([p.bl, p.bf, p.tf, p.tl]) + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.bf, p.br, p.tr, p.tf]) + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.tb, p.tr, p.tf, p.tl]) + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+        '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = Boolean(state.completedSteps[String(stepNum)]);
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + ICONS.target + ' Step Task</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p>' +
+        '</div>';
+      }
+
+      function goToStep(n) {
+        var next = Math.max(1, Math.min(maxUnlockedStep(), n));
+        ui.step = next; state.lastStep = next;
+        if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
+        saveState();
+        try { window.history.replaceState(null, '', '?step=' + next + window.location.hash); } catch (_) {}
+        render();
+      }
+
+      function renderChrome() {
+        var maxUnlocked = maxUnlockedStep();
+        var pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          (function (stepNum) {
+            var btn = document.createElement('button');
+            var unlocked = stepNum <= maxUnlocked;
+            btn.type = 'button'; btn.className = 'step-pill';
+            if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
+            if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
+            if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
+            if (!unlocked) {
+              btn.disabled = true;
+              btn.title = 'Complete Step ' + (stepNum - 1) + ' first';
+              btn.setAttribute('aria-label', 'Step ' + stepNum + ' (locked)');
+            } else {
+              btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+              btn.addEventListener('click', function () { goToStep(stepNum); });
+            }
+            btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
+            pills.appendChild(btn);
+          })(i);
+        }
+        document.getElementById('prevBtn').disabled = ui.step <= 1;
+        document.getElementById('stepCounter').textContent = 'Step ' + ui.step + ' of ' + TOTAL_STEPS;
+        var nextSlot = document.getElementById('nextSlot');
+        nextSlot.innerHTML = '';
+        if (ui.step < TOTAL_STEPS) {
+          var nb = document.createElement('button');
+          var canAdvance = Boolean(state.completedSteps[String(ui.step)]);
+          nb.type = 'button'; nb.className = 'btn btn-primary';
+          nb.disabled = !canAdvance;
+          nb.textContent = canAdvance ? 'Next step' : 'Complete step to continue';
+          if (!canAdvance) nb.title = 'Answer and complete the current step task to unlock the next step';
+          nb.addEventListener('click', function () { goToStep(ui.step + 1); });
+          nextSlot.appendChild(nb);
+        } else {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn btn-primary'; rb.textContent = 'Restart lab';
+          rb.addEventListener('click', function () { goToStep(1); });
+          nextSlot.appendChild(rb);
+        }
+      }
+
+      function telemetrySvg(cpuArr, ramArr, label, xOffset, width) {
+        var ox = xOffset || 46;
+        var w = width || 580;
+        var stepX = (w - 30) / (cpuArr.length - 1);
+        var ptsCpu = [], ptsRam = [];
+        for (var i = 0; i < cpuArr.length; i++) {
+          var x = ox + 15 + i * stepX;
+          var yC = 175 - Math.round((cpuArr[i] / 100) * 140);
+          var yR = 175 - Math.round((ramArr[i] / 100) * 140);
+          ptsCpu.push(x + ',' + yC);
+          ptsRam.push(x + ',' + yR);
+        }
+        var slaY = 175 - Math.round(0.85 * 140);
+        return '<g aria-label="' + label + '">' +
+          '<line x1="' + ox + '" y1="25" x2="' + ox + '" y2="175" stroke="var(--border-strong)"/>' +
+          '<line x1="' + ox + '" y1="175" x2="' + (ox + w) + '" y2="175" stroke="var(--border-strong)"/>' +
+          '<line x1="' + ox + '" y1="' + slaY + '" x2="' + (ox + w) + '" y2="' + slaY + '" stroke="var(--waste)" stroke-dasharray="5 4" stroke-width="1.5"/>' +
+          '<text x="' + (ox + w - 4) + '" y="' + (slaY - 5) + '" font-size="11" font-weight="700" text-anchor="end" fill="var(--waste)">85% Risk Line</text>' +
+          '<text x="' + (ox - 6) + '" y="178" font-size="10.5" font-family="var(--font-mono)" text-anchor="end" fill="var(--text-muted)">0%</text>' +
+          '<text x="' + (ox - 6) + '" y="108" font-size="10.5" font-family="var(--font-mono)" text-anchor="end" fill="var(--text-muted)">50%</text>' +
+          '<text x="' + (ox - 6) + '" y="38" font-size="10.5" font-family="var(--font-mono)" text-anchor="end" fill="var(--text-muted)">100%</text>' +
+          '<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="' + ptsCpu.join(' ') + '"/>' +
+          '<polyline fill="none" stroke="var(--warn)" stroke-width="2.5" stroke-dasharray="6 3" points="' + ptsRam.join(' ') + '"/>' +
+          '<line x1="' + ox + '" y1="196" x2="' + (ox + 18) + '" y2="196" stroke="var(--accent)" stroke-width="2.5"/><text x="' + (ox + 24) + '" y="200" font-size="11" fill="var(--text)">CPU %</text>' +
+          '<line x1="' + (ox + 80) + '" y1="196" x2="' + (ox + 98) + '" y2="196" stroke="var(--warn)" stroke-width="2.5" stroke-dasharray="6 3"/><text x="' + (ox + 104) + '" y="200" font-size="11" fill="var(--text)">RAM %</text>' +
+        '</g>';
+      }
+
+      /* STEP 1: Compute Cube + 24h Telemetry + Observation Check */
+      function renderStep1() {
+        var specs = {
+          'c6i.2xlarge': { cost: 248.20, h: 120, cpu: [11, 14, 18, 16, 14, 15, 13, 12], ram: [26, 28, 32, 30, 29, 31, 28, 27] },
+          'm6g.large': { cost: 56.21, h: 48, cpu: [40, 48, 63, 57, 51, 54, 46, 42], ram: [52, 56, 64, 60, 58, 62, 56, 54] },
+          't3.micro': { cost: 7.59, h: 16, cpu: [92, 95, 99, 98, 94, 96, 93, 91], ram: [98, 99, 100, 100, 99, 100, 98, 98] }
+        };
+        var sp = specs[ui.s1Inst];
+        var compute = sp.cost * (ui.s1Sched === '24x7' ? 1 : 0.30);
+        var storage = (ui.s1Storage === 'gp2' ? 0.10 : 0.08) * 500;
+        var ok = ui.s1Inst !== 't3.micro';
+        var inspectedBoth = Boolean(ui.s1Visited['m6g.large'] && ui.s1Visited['t3.micro']);
+
+        document.getElementById('stageTitle').innerHTML = ICONS.cpu + ' Isometric VM + 24h Headroom Telemetry';
+        document.getElementById('stageTag').textContent = ok ? 'HEALTHY' : 'SLA BREACH';
+
+        var cube = isoBox(115, 178, 36, 16, 24, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') +
+          isoBox(115, 154, 36, 16, sp.h, ok ? '#6EE7B7' : '#FDA4AF', ok ? '#10B981' : '#E11D48', ok ? '#047857' : '#BE123C', '#0F172A') +
+          '<text x="115" y="208" font-size="11.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text)">' + ui.s1Inst + '</text>';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Compute Monthly</div><div class="kpi-val num">' + fmtUSD.format(compute) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">500 GB Storage</div><div class="kpi-val num">' + fmtUSD.format(storage) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Total Monthly</div><div class="kpi-val num ' + (ok ? 'savings' : 'waste') + '">' + fmtUSD.format(compute + storage) + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 220" role="img" aria-label="Isometric VM cost block next to 24h CPU and RAM utilization curves">' +
+              cube +
+              telemetrySvg(sp.cpu, sp.ram, '24h telemetry', 235, 420) +
+            '</svg>' +
+          '</div>';
+
+        var obs1 = state.predictions.step1;
+        var obsOpts = [
+          { id: 'a', text: 'm6g.large stays safely below 65% peak CPU/RAM while t3.micro crosses the 85% risk line.' },
+          { id: 'b', text: 't3.micro stays safely below 45% peak CPU/RAM while m6g.large crosses the 85% risk line.' },
+          { id: 'c', text: 'Both m6g.large and t3.micro drop to $0.00 storage cost when switched to ARM.' },
+          { id: 'd', text: 'c6i.2xlarge hits 98% peak RAM at noon while t3.micro remains under 20% CPU.' }
+        ];
+        var obsHtml = '';
+        if (inspectedBoth) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Looking at the 24h CPU/RAM telemetry curves for <code>m6g.large</code> vs. <code>t3.micro</code>, what did you observe?</p>' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
+              obsOpts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs1) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs1.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
+                ? '<strong>Observed accurately!</strong> Rightsizing targets the sweet spot—slashing spend from $248 to $56 on <code>m6g.large</code> while staying well below the 85% risk line.'
+                : '<strong>Re-check the curves:</strong> Click <code>m6g.large</code> and <code>t3.micro</code> and watch where the CPU/RAM lines sit against the red 85% dashed line.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Find the Rightsizing Sweet Spot</h2>' +
+          taskBannerHtml(1, '1) Inspect both <strong>m6g.large ARM</strong> and <strong>t3.micro</strong> on the telemetry stage, then 2) Answer the visual observation check below.') +
+          '<p class="step-copy">An oversized <code>c6i.2xlarge</code> runs at 18% peak CPU, but shrinking too far causes CPU throttling and OOMKills.</p>' +
+          '<div class="action-panel">' +
+            '<div class="seg-group" id="instBtns">' +
+              '<button type="button" class="seg-btn" data-i="c6i.2xlarge" aria-pressed="' + (ui.s1Inst === 'c6i.2xlarge') + '">c6i.2xlarge ($248)</button>' +
+              '<button type="button" class="seg-btn" data-i="m6g.large" aria-pressed="' + (ui.s1Inst === 'm6g.large') + '">m6g.large ARM ($56) ' + (ui.s1Visited['m6g.large'] ? '✓' : '') + '</button>' +
+              '<button type="button" class="seg-btn" data-i="t3.micro" aria-pressed="' + (ui.s1Inst === 't3.micro') + '">t3.micro ($7.59) ' + (ui.s1Visited['t3.micro'] ? '✓' : '') + '</button>' +
+            '</div>' +
+            '<div class="seg-group" id="optBtns">' +
+              '<button type="button" class="seg-btn" data-st="gp2" aria-pressed="' + (ui.s1Storage === 'gp2') + '">gp2 ($0.10/GB)</button>' +
+              '<button type="button" class="seg-btn" data-st="gp3" aria-pressed="' + (ui.s1Storage === 'gp3') + '">gp3 ($0.08/GB)</button>' +
+              '<button type="button" class="seg-btn" data-sc="24x7" aria-pressed="' + (ui.s1Sched === '24x7') + '">24/7</button>' +
+              '<button type="button" class="seg-btn" data-sc="50h" aria-pressed="' + (ui.s1Sched === '50h') + '">50h/wk (-70%)</button>' +
+            '</div>' +
+          '</div>' +
+          obsHtml;
+
+        document.getElementById('instBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-i]'); if (!b) return;
+          ui.s1Inst = b.dataset.i; ui.s1Visited[ui.s1Inst] = true; renderStep1();
+        });
+        document.getElementById('optBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.st) ui.s1Storage = b.dataset.st;
+          if (b.dataset.sc) ui.s1Sched = b.dataset.sc;
+          renderStep1();
+        });
+        var obsWrap = document.getElementById('obs1Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
+            else saveState();
+            renderChrome();
+            renderStep1();
+          });
+        }
+      }
+
+      /* STEP 2: Predict Before Reveal — 24h Average Trap */
+      function renderStep2() {
+        var pred = state.predictions.step2;
+        var revealed = Boolean(pred);
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' batch-etl-01 (Avg vs. 02:00 UTC Spike)';
+        document.getElementById('stageTag').textContent = revealed ? 'P99 RAM 94%' : 'PREDICT FIRST';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">24h Avg CPU</div><div class="kpi-val num">12%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">24h Avg RAM</div><div class="kpi-val num">22%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">02:00 UTC Peak RAM</div><div class="kpi-val num waste">' + (revealed ? '15.0 GB (94%)' : '?') + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 220" role="img" aria-label="24h telemetry chart showing nightly 02:00 UTC memory spike">' +
+              (revealed
+                ? telemetrySvg([8, 10, 42, 11, 9, 8, 10, 9], [18, 20, 94, 24, 19, 18, 20, 18], 'Batch RAM spike', 60, 560)
+                : '<text x="340" y="112" font-size="13.5" text-anchor="middle" fill="var(--text-muted)">Predict the outcome of downsizing 16 GB RAM &rarr; 4 GB RAM</text>') +
+            '</svg>' +
+          '</div>';
+
+        var opts = [
+          { id: 'a', text: 'The job finishes smoothly on 4 GB RAM while saving 70% on monthly compute.' },
+          { id: 'b', text: 'The job crashes with an OOMKill at 02:00 UTC when peak memory hits 15 GB.' },
+          { id: 'c', text: 'The cloud provider auto-upgrades RAM to 16 GB without restarting the job.' },
+          { id: 'd', text: 'CPU utilization drops below 5% while memory stays flat at 22% all night.' }
+        ];
+
+        var html =
+          '<span class="beat-badge predict">Predict Before Reveal</span>' +
+          '<h2 class="step-h2">The 24-Hour Average Trap</h2>' +
+          taskBannerHtml(2, 'Predict what happens when <code>batch-etl-01</code> (12% avg CPU, 22% avg RAM) is downsized from 16 GB to 4 GB.') +
+          '<p class="step-copy">A naive rightsizing script flags <code>batch-etl-01</code> for downsizing based on 24h averages. What happens at 02:00 UTC?</p>' +
+          '<div class="options-list" id="pred2Opts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Outage prevented!</strong> 24h averages hide short memory bursts. Always check <strong>P95/P99 CPU and RAM</strong> across a full business cycle.'
+              : '<strong>Never rightsize from averages alone.</strong> A 20-minute ETL job consuming 15 GB RAM averages just 22% over 24 hours—and OOMKills immediately on 4 GB.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('pred2Opts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step2 = { choice: c, correct: c === 'b' };
+          markStepDone(2);
+          renderChrome();
+          renderStep2();
+        });
+      }
+
+      /* STEP 3: Hardening Challenge — Rightsize 4-Workload Compute Fleet */
+      function evalStep3() {
+        var total = 0, breaches = [];
+        FLEET_ITEMS.forEach(function (item) {
+          var opt = item.options.find(function (o) { return o.id === ui.chSel[item.id]; }) || item.options[0];
+          total += opt.cost;
+          if (opt.breach) breaches.push(opt.breach);
+        });
+        var savedPct = ((1651.26 - total) / 1651.26) * 100;
+        var pass = total <= 1073.32 && breaches.length === 0;
+        return { total: total, savedPct: savedPct, breaches: breaches, pass: pass };
+      }
+
+      function renderStep3() {
+        var res = evalStep3();
+        var inspected = FLEET_ITEMS.find(function (f) { return f.id === ui.inspectedId; }) || FLEET_ITEMS[1];
+        document.getElementById('stageTitle').innerHTML = ICONS.cpu + ' Fleet Inspector: ' + inspected.name;
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'TARGET <= $1,073.32';
+
+        var billH = Math.max(10, Math.round((res.total / 1700) * 160));
+        var targetY = 195 - Math.round((1073.32 / 1700) * 160);
+        var okBill = res.total <= 1073.32;
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Compute Fleet Bill</div><div class="kpi-val num ' + (okBill ? 'savings' : 'warn') + '">' + fmtUSD.format(res.total) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Savings vs. $1,651</div><div class="kpi-val num ' + (res.savedPct >= 35 ? 'savings' : '') + '">' + res.savedPct.toFixed(1) + '%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">SLA / OOM Breaches</div><div class="kpi-val num ' + (res.breaches.length === 0 ? 'savings' : 'waste') + '">' + res.breaches.length + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas" style="margin-bottom:10px;">' +
+            '<svg viewBox="0 0 680 220" role="img" aria-label="Isometric fleet bill tower beside 24h telemetry of ' + inspected.name + '">' +
+              '<line x1="20" y1="' + targetY + '" x2="185" y2="' + targetY + '" stroke="var(--savings)" stroke-dasharray="5 3" stroke-width="1.5"/>' +
+              '<text x="102" y="' + (targetY - 6) + '" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--savings)">Target &le; $1,073</text>' +
+              isoBox(102, 195, 36, 15, billH, okBill && res.breaches.length === 0 ? '#6EE7B7' : '#FCD34D', okBill && res.breaches.length === 0 ? '#10B981' : '#F59E0B', okBill && res.breaches.length === 0 ? '#047857' : '#B45309', '#0F172A') +
+              '<text x="102" y="216" font-size="11.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text)">' + fmtUSD.format(res.total) + '</text>' +
+              telemetrySvg(inspected.cpu, inspected.ram, '24h telemetry', 235, 420) +
+            '</svg>' +
+          '</div>' +
+          '<p style="margin:0; font-size:13px; color:var(--text-muted);"><strong>Inspecting:</strong> ' + inspected.note + '</p>';
+
+        var cardsHtml = FLEET_ITEMS.map(function (item) {
+          var cur = ui.chSel[item.id];
+          var pills = item.options.map(function (o) {
+            return '<button type="button" class="seg-btn" data-fleet="' + item.id + '" data-opt="' + o.id + '" aria-pressed="' + (cur === o.id) + '">' + o.label + '</button>';
+          }).join('');
+          return '<div class="fleet-card ' + (item.id === ui.inspectedId ? 'inspected' : '') + '">' +
+            '<div class="fleet-head"><strong>' + item.name + '</strong>' +
+              '<button type="button" class="inspect-btn" data-inspect="' + item.id + '" aria-pressed="' + (item.id === ui.inspectedId) + '">Inspect 24h</button>' +
+            '</div>' +
+            '<div class="seg-group">' + pills + '</div>' +
+          '</div>';
+        }).join('');
+
+        var fb = '';
+        if (ui.chRan) {
+          fb = res.pass
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Compute fleet dropped from <code>$1,651.26</code> to <code>' + fmtUSD.format(res.total) + '</code> (<strong>' + res.savedPct.toFixed(1) + '% saved</strong>) with <strong>zero</strong> OOMKills or SLA breaches!</div>'
+            : '<div class="feedback-box err"><strong>Constraint check failed:</strong> ' +
+              (res.total > 1073.32 ? 'Monthly spend (' + fmtUSD.format(res.total) + ') exceeds $1,073.32. ' : '') +
+              (res.breaches.length ? res.breaches.join(' ') : '') +
+              '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge challenge">Hardening Challenge</span>' +
+          '<h2 class="step-h2">Rightsize Compute &ge; 35% With Zero OOMs</h2>' +
+          taskBannerHtml(3, 'Use <strong>Inspect 24h</strong> to check P99 spikes, pick safe instance sizes across the 4 workloads so total spend &le; <code>$1,073.32</code> with 0 breaches, then click <strong>Apply rightsizing plan</strong>.') +
+          cardsHtml +
+          '<button type="button" class="btn btn-primary" id="applyBtn" style="margin-bottom:14px;">Apply rightsizing plan</button>' +
+          '<div aria-live="polite">' + fb + '</div>' +
+          '<div class="hints-wrap">' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Inspect P99 memory before shrinking any batch node, and migrate stateless ARM-ready services from oversized x86 to Graviton (<code>m6g</code>).</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p><code>batch-etl-01</code> hits 94% of 16 GB RAM at 02:00 UTC—keep it on <code>r6i.large 24/7</code>. Shrink <code>api-prod</code>, <code>search-workers</code>, and <code>bastion-ops</code>.</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p><code>api-prod</code> &rarr; <code>m6g.large</code>, <code>batch-etl-01</code> &rarr; <code>r6i.large</code>, <code>search-workers</code> &rarr; <code>m6g.large</code>, <code>bastion-ops</code> &rarr; <code>t3.micro</code> ($436.83/mo).</p></details>' +
+          '</div>';
+
+        document.querySelectorAll('button[data-inspect]').forEach(function (b) {
+          b.addEventListener('click', function () { ui.inspectedId = b.dataset.inspect; renderStep3(); });
+        });
+        document.querySelectorAll('button[data-fleet]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            ui.chSel[b.dataset.fleet] = b.dataset.opt;
+            ui.inspectedId = b.dataset.fleet;
+            ui.chRan = false;
+            renderStep3();
+          });
+        });
+        document.getElementById('applyBtn').addEventListener('click', function () {
+          ui.chRan = true;
+          var check = evalStep3();
+          if (check.pass) {
+            state.challengePassed = true;
+            state.completedAt = new Date().toISOString();
+            markStepDone(3);
+          }
+          renderChrome();
+          renderStep3();
+        });
+        document.querySelectorAll('.hints-wrap details').forEach(function (d) {
+          d.addEventListener('toggle', function () {
+            if (d.open) {
+              var t = Number(d.dataset.tier);
+              if (t > state.hintsUsed) { state.hintsUsed = t; saveState(); }
+            }
+          });
+        });
+      }
+
+      /* STEP 4: Transfer Check & Printable Takeaway Card */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 5C Takeaway Reference Card';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="takeaway-card">' +
+            '<h3>Mental Model: Rightsize to P95/P99, Never Averages</h3>' +
+            '<ul>' +
+              '<li><strong>24h averages lie</strong>: Short batch/ETL memory spikes disappear in daily averages and cause OOMKills if ignored.</li>' +
+              '<li><strong>Target 60–75% peak headroom</strong>: Keep P95/P99 CPU and RAM safely below the 85% saturation/throttling cliff.</li>' +
+              '<li><strong>ARM / Graviton leverage</strong>: Moving stateless x86 workloads to ARM (<code>m6g</code> / <code>t2a</code>) cuts rate ~20% per vCPU.</li>' +
+              '<li><strong>Full business cycle window</strong>: Inspect at least 14–30 days of telemetry before resizing critical services.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
+        document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
+
+        var opts = [
+          { id: 'a', text: 'Downsize every instance whose 24-hour average CPU sits below 20% automatically every night.' },
+          { id: 'b', text: 'Inspect P95/P99 CPU and memory across a full business cycle before downsizing or moving to ARM.' },
+          { id: 'c', text: 'Move all stateful database and ETL clusters onto burstable micro nodes with 1 GB RAM.' },
+          { id: 'd', text: 'Disable memory monitoring alerts so automated rightsizers focus strictly on CPU percentages.' }
+        ];
+
+        var html =
+          '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
+          '<h2 class="step-h2">Telemetry Rightsizing Guardrails</h2>' +
+          taskBannerHtml(4, 'Select the safe rightsizing practice that prevents production OOMKills and print your takeaway card.') +
+          '<p class="step-copy">An engineer wants to deploy an auto-rightsizing lambda that shrinks any EC2/GCE instance averaging under 20% CPU. What guardrail is missing?</p>' +
+          '<div class="options-list" id="transferOpts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'b') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Safe engineering automation.</strong> Checking P95/P99 CPU and RAM across nightly and month-end cycles catches hidden memory spikes before downsizing.'
+              : '<strong>Average CPU alone causes outages.</strong> Always check P95/P99 CPU and RAM over a full business cycle before resizing.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('transferOpts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step4 = { choice: c, correct: c === 'b' };
+          if (c === 'b') markStepDone(4);
+          renderChrome();
+          renderStep4();
+        });
+      }
+
+      function render() {
+        renderChrome();
+        if (ui.step === 1) renderStep1();
+        else if (ui.step === 2) renderStep2();
+        else if (ui.step === 3) renderStep3();
+        else renderStep4();
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (ui.step > 1) goToStep(ui.step - 1);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
+        else if (e.key === 'ArrowRight' && ui.step < maxUnlockedStep()) goToStep(ui.step + 1);
+      });
+
+      var resetArmed = false;
+      var resetTimer = null;
+      var resetBtn = document.getElementById('resetBtn');
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = 'Confirm reset'; resetBtn.classList.add('btn-danger');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+          }, 4000);
+          return;
+        }
+        window.clearTimeout(resetTimer);
+        resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+        safeDel('finops-lab:' + LESSON_ID);
+        state = loadState();
+        ui.s1Inst = 'c6i.2xlarge'; ui.s1Visited = { 'c6i.2xlarge': true }; ui.s1Storage = 'gp2'; ui.s1Sched = '24x7';
+        ui.chSel = { api: 'c6i', batch: 'r6i', search: 'c6i', bastion: 'm6i' };
+        ui.inspectedId = 'batch'; ui.chRan = false;
+        goToStep(1);
+      });
+
+      ui.step = getInitialStep();
+      if (state.visitedSteps.indexOf(ui.step) === -1) { state.visitedSteps.push(ui.step); saveState(); }
+      render();
+    })();
+  </script>
+</body>
+</html>

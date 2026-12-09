@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0B1020">
-  <title>Cost Anomaly Detective — FinOps Visual Lab</title>
+  <title>Hourly Curve Forensics &amp; Root-Cause Triage — FinOps Visual Lab</title>
   <style>
     :root {
       color-scheme: dark;
@@ -41,8 +41,8 @@
       padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
     }
     .skip-link:focus { left: 12px; }
-    button, a, input, summary { touch-action: manipulation; }
-    button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible {
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
       outline: 2px solid var(--accent); outline-offset: 2px;
     }
     .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -76,6 +76,8 @@
     .step-pill.done { border-color: var(--savings); color: var(--savings); }
     .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
     .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .step-pill:disabled { opacity: 0.42; cursor: not-allowed; }
+    .step-pill:disabled:hover { border-color: var(--border); color: var(--text-muted); }
     .topbar-right { display: flex; align-items: center; gap: 8px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -118,8 +120,6 @@
       border: 1px solid var(--border); border-radius: 10px; padding: 12px;
     }
     svg { display: block; max-width: 100%; height: auto; }
-    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
-    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
 
     .task-banner {
       display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
@@ -149,11 +149,7 @@
       display: grid; gap: 10px; padding: 14px; border-radius: 8px;
       background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
     }
-    .control-row { display: grid; gap: 6px; }
     .control-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; }
-    label { font-weight: 500; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-
     .seg-group { display: flex; flex-wrap: wrap; gap: 8px; }
     .seg-btn {
       display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px;
@@ -166,7 +162,7 @@
       background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
     }
 
-    .drill-list { display: grid; gap: 6px; margin-top: 8px; }
+    .drill-list { display: grid; gap: 6px; margin-top: 6px; }
     .drill-btn {
       display: flex; justify-content: space-between; align-items: center; width: 100%;
       text-align: left; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border);
@@ -188,7 +184,6 @@
     .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
     .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
     .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
-    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
     code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
 
     .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
@@ -234,8 +229,8 @@
       <div class="topbar-left">
         <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
         <div>
-          <div class="lesson-title">Cost Anomaly Detective</div>
-          <div class="phase-tag">Section 5 &middot; Inform &amp; Operate</div>
+          <div class="lesson-title">Hourly Curve Forensics &amp; Root-Cause Triage</div>
+          <div class="phase-tag">Section 5 &middot; Operate Phase (Lab 5B)</div>
         </div>
       </div>
       <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
@@ -250,7 +245,7 @@
     <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
       <div class="stage-header">
         <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
-        <span class="phase-tag num" id="stageTag">DETECTION</span>
+        <span class="phase-tag num" id="stageTag">FORENSICS</span>
       </div>
       <div id="stageContent"></div>
     </section>
@@ -259,7 +254,7 @@
       <div id="stepBody"></div>
       <div class="step-footer">
         <button type="button" class="btn" id="prevBtn">Previous step</button>
-        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <span class="step-counter num" id="stepCounter">Step 1 of 4</span>
         <div id="nextSlot"></div>
       </div>
     </section>
@@ -271,43 +266,35 @@
     (function () {
       'use strict';
 
-      var LESSON_ID = 'sec5-anomaly-detective';
-      var TOTAL_STEPS = 6;
-      var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      var LESSON_ID = 'sec5b-anomaly-forensics';
+      var TOTAL_STEPS = 4;
 
       var ICONS = {
-        pulse: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
-        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
         search: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
         check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
         sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
         moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
         print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
       };
 
-      var SERIES_14D = [
-        { day: 'D1', spend: 1200, base: 1200, real: false },
-        { day: 'D2', spend: 1230, base: 1210, real: false },
-        { day: 'D3', spend: 1190, base: 1200, real: false },
-        { day: 'D4', spend: 1240, base: 1210, real: false },
-        { day: 'D5', spend: 1180, base: 1200, real: false },
-        { day: 'D6', spend: 740, base: 750, real: false },
-        { day: 'D7', spend: 750, base: 750, real: false },
-        { day: 'D8', spend: 1220, base: 1200, real: false },
-        { day: 'D9', spend: 1210, base: 1210, real: false },
-        { day: 'D10', spend: 2050, base: 1200, real: true },
-        { day: 'D11', spend: 1220, base: 1210, real: false },
-        { day: 'D12', spend: 1200, base: 1200, real: false },
-        { day: 'D13', spend: 760, base: 750, real: false },
-        { day: 'D14', spend: 745, base: 750, real: false }
-      ];
-
-      var CHALLENGE_EVENTS = [
-        { name: 'dev jitter', base: 30, spend: 42, isReal: false },
-        { name: 'dev leak', base: 30, spend: 75, isReal: true },
-        { name: 'prod jitter', base: 4000, spend: 4200, isReal: false },
-        { name: 'prod spike', base: 4000, spend: 4900, isReal: true }
-      ];
+      var DRILL_TREE = {
+        root: [
+          { id: 'svc-bq', label: 'BigQuery', delta: '+$900/day (+22.5%)', next: 'bq' },
+          { id: 'svc-gce', label: 'Compute Engine', delta: '+$15/day (+0.8%)', next: 'gce' },
+          { id: 'svc-nat', label: 'Cloud NAT', delta: '+$45/day (+150% dev)', next: 'nat' }
+        ],
+        bq: [
+          { id: 'sku-scan', label: 'On-Demand Analysis (TiB Scanned)', delta: '+$895/day', next: 'scan' },
+          { id: 'sku-store', label: 'Active Table Storage', delta: '+$5/day', next: 'leaf-ok' }
+        ],
+        gce: [{ id: 'sku-vm', label: 'n2-standard-2 Instance Hours', delta: '+$15/day', next: 'leaf-ok' }],
+        nat: [{ id: 'sku-nat', label: 'Dev NAT Data Processing', delta: '+$45/day', next: 'leaf-ok' }],
+        scan: [
+          { id: 'res-dash', label: 'dashboard_v3 (unpartitioned SELECT *)', delta: '+$880/day (CULPRIT)' },
+          { id: 'res-etl', label: 'etl_nightly_partitioned', delta: '+$15/day' }
+        ]
+      };
 
       function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
       function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
@@ -323,21 +310,27 @@
       var state = loadState();
       var ui = {
         step: 1,
-        s1Mode: 'static',
-        s1Visited: { static: true },
-        s3Tab: 'retry',
-        s3Visited: { retry: true },
-        chPct: 35,
-        chFloor: 100,
+        s1Tab: 'retry',
+        s1Visited: { retry: true },
         drillPath: [],
         drillSteps: 0,
+        chFix: 'budget',
         chRan: false
       };
 
+      function maxUnlockedStep() {
+        var step = 1;
+        while (step < TOTAL_STEPS && state.completedSteps[String(step)]) {
+          step++;
+        }
+        return step;
+      }
+
       function getInitialStep() {
+        var maxStep = maxUnlockedStep();
         var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
-        if (!isNaN(q) && q >= 1 && q <= TOTAL_STEPS) return q;
-        return (state.lastStep >= 1 && state.lastStep <= TOTAL_STEPS) ? state.lastStep : 1;
+        if (!isNaN(q) && q >= 1 && q <= maxStep) return q;
+        return (state.lastStep >= 1 && state.lastStep <= maxStep) ? state.lastStep : 1;
       }
       function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
       function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
@@ -355,7 +348,7 @@
         safeSet('finops-lab:theme', theme);
         applyTheme(theme);
       });
-      document.getElementById('brandIcon').innerHTML = ICONS.pulse;
+      document.getElementById('brandIcon').innerHTML = ICONS.search;
 
       function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol) {
         if (h <= 0) return '';
@@ -381,7 +374,7 @@
       }
 
       function goToStep(n) {
-        var next = Math.max(1, Math.min(TOTAL_STEPS, n));
+        var next = Math.max(1, Math.min(maxUnlockedStep(), n));
         ui.step = next; state.lastStep = next;
         if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
         saveState();
@@ -390,18 +383,26 @@
       }
 
       function renderChrome() {
+        var maxUnlocked = maxUnlockedStep();
         var pills = document.getElementById('stepPills');
         pills.innerHTML = '';
         for (var i = 1; i <= TOTAL_STEPS; i++) {
           (function (stepNum) {
             var btn = document.createElement('button');
+            var unlocked = stepNum <= maxUnlocked;
             btn.type = 'button'; btn.className = 'step-pill';
             if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
             if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
             if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
-            btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+            if (!unlocked) {
+              btn.disabled = true;
+              btn.title = 'Complete Step ' + (stepNum - 1) + ' first';
+              btn.setAttribute('aria-label', 'Step ' + stepNum + ' (locked)');
+            } else {
+              btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+              btn.addEventListener('click', function () { goToStep(stepNum); });
+            }
             btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
-            btn.addEventListener('click', function () { goToStep(stepNum); });
             pills.appendChild(btn);
           })(i);
         }
@@ -411,7 +412,11 @@
         nextSlot.innerHTML = '';
         if (ui.step < TOTAL_STEPS) {
           var nb = document.createElement('button');
-          nb.type = 'button'; nb.className = 'btn btn-primary'; nb.textContent = 'Next step';
+          var canAdvance = Boolean(state.completedSteps[String(ui.step)]);
+          nb.type = 'button'; nb.className = 'btn btn-primary';
+          nb.disabled = !canAdvance;
+          nb.textContent = canAdvance ? 'Next step' : 'Complete step to continue';
+          if (!canAdvance) nb.title = 'Answer and complete the current step task to unlock the next step';
           nb.addEventListener('click', function () { goToStep(ui.step + 1); });
           nextSlot.appendChild(nb);
         } else {
@@ -422,181 +427,8 @@
         }
       }
 
-      /* STEP 1: 14-Day Isometric Monitor + Observation Check */
+      /* STEP 1: Reading Hourly Anomaly Signatures + Observation Check */
       function renderStep1() {
-        var caught = 0, falseAlarms = 0;
-        var towers = '';
-        SERIES_14D.forEach(function (d, i) {
-          var fired = false;
-          if (ui.s1Mode === 'static') fired = d.spend > 1500;
-          else if (ui.s1Mode === 'dod') {
-            var prev = i > 0 ? SERIES_14D[i - 1].spend : d.spend;
-            fired = ((d.spend - prev) / prev) * 100 > 40;
-          } else {
-            var diff = d.spend - d.base;
-            fired = ((diff / d.base) * 100) >= 30 && diff >= 200;
-          }
-          if (fired && d.real) caught++;
-          if (fired && !d.real) falseAlarms++;
-
-          var cx = 56 + i * 44;
-          var h = Math.round((d.spend / 2200) * 170);
-          var top = fired ? (d.real ? '#6EE7B7' : '#FDA4AF') : '#93C5FD';
-          var left = fired ? (d.real ? '#10B981' : '#E11D48') : '#3B82F6';
-          var right = fired ? (d.real ? '#047857' : '#BE123C') : '#1D4ED8';
-          towers += isoBox(cx, 255, 14, 7, h, top, left, right, '#0F172A');
-          if (fired) {
-            towers += '<circle cx="' + cx + '" cy="' + (255 - h - 22) + '" r="7" fill="' + (d.real ? 'var(--savings)' : 'var(--waste)') + '"/>';
-            towers += '<text x="' + cx + '" y="' + (255 - h - 35) + '" font-size="10.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (d.real ? 'var(--savings)' : 'var(--waste)') + '">' + (d.real ? 'TRUE' : 'NOISE') + '</text>';
-          }
-          towers += '<text x="' + cx + '" y="282" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">' + d.day + '</text>';
-        });
-
-        var testedDetectors = Boolean(ui.s1Visited.dod && ui.s1Visited.weekday);
-
-        document.getElementById('stageTitle').innerHTML = ICONS.pulse + ' 14-Day Isometric Spend Monitor';
-        document.getElementById('stageTag').textContent = ui.s1Mode.toUpperCase();
-
-        document.getElementById('stageContent').innerHTML =
-          '<div class="kpi-strip">' +
-            '<div class="kpi-box"><div class="kpi-label">Real Leaks Caught</div><div class="kpi-val num ' + (caught === 1 ? 'savings' : 'waste') + '">' + caught + ' / 1</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">False Alarms Fired</div><div class="kpi-val num ' + (falseAlarms === 0 ? 'savings' : 'waste') + '">' + falseAlarms + '</div></div>' +
-          '</div>' +
-          '<div class="stage-canvas">' +
-            '<svg viewBox="0 0 680 300" role="img" aria-label="14-day isometric daily spend pillars showing weekend dips, Day 8 Monday ramp, and Day 10 real leak">' +
-              towers +
-              '<text x="340" y="24" font-size="11.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">D6–D7 Weekend Dip ($750) · D8 Monday Rebound ($1,220, +63% DoD) · D10 Real Leak ($2,050)</text>' +
-            '</svg>' +
-          '</div>';
-
-        var obs1 = state.predictions.step1;
-        var obsOpts = [
-          { id: 'a', text: 'Day 8 (Monday rebound) fires NOISE under Day-over-Day % and clears under Same-Weekday.' },
-          { id: 'b', text: 'Day 6 (Saturday dip) fires NOISE under Day-over-Day % and clears under Same-Weekday.' },
-          { id: 'c', text: 'Day 10 (Wednesday leak) disappears completely under Same-Weekday + $200 Floor.' },
-          { id: 'd', text: 'Days 1 through 5 all fire simultaneous NOISE beacons under Same-Weekday + $200 Floor.' }
-        ];
-        var obsHtml = '';
-        if (testedDetectors) {
-          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
-            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
-            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the red NOISE beacons on the isometric stage between <strong>Day-over-Day %</strong> and <strong>Same-Weekday + $ Floor</strong>, what changed?</p>' +
-            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
-              obsOpts.map(function (o) {
-                var cls = 'option-btn';
-                if (obs1) {
-                  if (o.id === 'a') cls += ' correct';
-                  else if (obs1.choice === o.id) cls += ' wrong';
-                }
-                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
-          '<div aria-live="polite">' +
-            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
-              (obs1.correct
-                ? '<strong>Observed accurately!</strong> Day 8 jumps +63% over Sunday ($750 &rarr; $1,220), fooling Day-over-Day %, while Same-Weekday compares Monday against last Monday ($1,200).'
-                : '<strong>Re-check the stage beacons:</strong> Click Day-over-Day % and look at which Day pillar lights up with a red NOISE dot.') +
-            '</div>' : '') +
-          '</div>';
-        }
-
-        document.getElementById('stepBody').innerHTML =
-          '<span class="beat-badge">Guided Visual Task</span>' +
-          '<h2 class="step-h2">Why Day-over-Day Alerts Spam on Mondays</h2>' +
-          taskBannerHtml(1, '1) Click both <strong>Day-over-Day %</strong> and <strong>Same-Weekday + $ Floor</strong> to watch the alert beacons shift, then 2) Answer the visual observation check below.') +
-          '<p class="step-copy">Weekly traffic drops on Saturday/Sunday and rebounds every Monday. Naive detectors mistake normal Monday startups for production incidents.</p>' +
-          '<div class="action-panel"><div class="seg-group" id="modeBtns">' +
-            '<button type="button" class="seg-btn" data-m="static" aria-pressed="' + (ui.s1Mode === 'static') + '">Static Cap ($1,500)</button>' +
-            '<button type="button" class="seg-btn" data-m="dod" aria-pressed="' + (ui.s1Mode === 'dod') + '">Day-over-Day % (&gt;40%)</button>' +
-            '<button type="button" class="seg-btn" data-m="weekday" aria-pressed="' + (ui.s1Mode === 'weekday') + '">Same-Weekday + $ Floor</button>' +
-          '</div></div>' +
-          obsHtml;
-
-        document.getElementById('modeBtns').addEventListener('click', function (e) {
-          var b = e.target.closest('button[data-m]'); if (!b) return;
-          ui.s1Mode = b.dataset.m;
-          ui.s1Visited[ui.s1Mode] = true;
-          renderStep1();
-        });
-        var obsWrap = document.getElementById('obs1Opts');
-        if (obsWrap) {
-          obsWrap.addEventListener('click', function (e) {
-            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
-            var c = btn.dataset.choice;
-            state.predictions.step1 = { choice: c, correct: c === 'a' };
-            if (c === 'a') markStepDone(1);
-            else saveState();
-            renderChrome();
-            renderStep1();
-          });
-        }
-      }
-
-      /* STEP 2: Predict Before Reveal #1 — Percentage-Only Trap */
-      function renderStep2() {
-        var pred = state.predictions.step2;
-        var revealed = Boolean(pred);
-        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Dev vs. Prod Global % Threshold';
-        document.getElementById('stageTag').textContent = revealed ? 'REVEALED' : 'PREDICT FIRST';
-
-        document.getElementById('stageContent').innerHTML =
-          '<div class="stage-canvas">' +
-            '<svg viewBox="0 0 680 245" role="img" aria-label="Dual isometric pillars comparing $12 dev spike firing noise vs $1,200 prod spike missed">' +
-              '<text x="340" y="28" font-size="13" font-weight="700" text-anchor="middle" fill="var(--text)">Global Rule: Alert when Spend &gt; +25% (No Dollar Floor)</text>' +
-              isoBox(180, 195, 42, 18, 28, revealed ? '#FCD34D' : '#60A5FA', revealed ? '#F59E0B' : '#3B82F6', revealed ? '#B45309' : '#1D4ED8', '#0F172A') +
-              '<text x="180" y="138" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--warn)">' + (revealed ? 'FIRES ALERT (+100% / +$12)' : 'Dev: $12 -> $24 (+100%)') + '</text>' +
-              '<text x="180" y="228" font-size="12" text-anchor="middle" fill="var(--text-muted)">Dev Account</text>' +
-              isoBox(490, 195, 48, 20, 125, revealed ? '#FDA4AF' : '#60A5FA', revealed ? '#E11D48' : '#3B82F6', revealed ? '#BE123C' : '#1D4ED8', '#0F172A') +
-              '<text x="490" y="42" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">' + (revealed ? 'SILENTLY MISSED (+15% / +$1,200)' : 'Prod: $8k -> $9.2k (+15%)') + '</text>' +
-              '<text x="490" y="228" font-size="12" text-anchor="middle" fill="var(--text-muted)">Prod Account</text>' +
-            '</svg>' +
-          '</div>';
-
-        var opts = [
-          { id: 'a', text: 'The rule ignores the tiny $12 dev jump and catches the $1,200 prod leak immediately.' },
-          { id: 'b', text: 'The rule fires on the $12 dev jump and silently misses the $1,200 prod spike.' },
-          { id: 'c', text: 'The rule fires on both accounts equally and opens two high-priority Slack threads.' },
-          { id: 'd', text: 'The rule suppresses both alerts until the end of the monthly billing cycle.' }
-        ];
-
-        var html =
-          '<span class="beat-badge predict">Predict Before Reveal</span>' +
-          '<h2 class="step-h2">The Percentage-Only Threshold Trap</h2>' +
-          taskBannerHtml(2, 'Predict how a global <code>&gt; +25%</code> alert behaves across small Dev vs. large Prod accounts.') +
-          '<p class="step-copy">Today, Dev jumps <code>$12 &rarr; $24/day</code> (+100%) and Prod jumps <code>$8,000 &rarr; $9,200/day</code> (+15%). What does the global rule do?</p>' +
-          '<div class="options-list" id="pred2Opts">';
-        opts.forEach(function (o) {
-          var cls = 'option-btn';
-          if (pred) {
-            if (o.id === 'b') cls += ' correct';
-            else if (pred.choice === o.id) cls += ' wrong';
-          }
-          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
-        });
-        html += '</div><div aria-live="polite">';
-        if (pred) {
-          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
-            (pred.correct
-              ? '<strong>Spot on.</strong> Percentage-only thresholds spam on $12 dev noise and miss $36,000/mo prod leaks. Always combine <strong>%</strong> AND <strong>$ impact floors</strong>.'
-              : '<strong>Check both deltas.</strong> +100% breaks the 25% cap on a $12 test, while a +$1,200/day prod leak (+15%) slips straight underneath 25%.') +
-            '</div>';
-        }
-        html += '</div>';
-        document.getElementById('stepBody').innerHTML = html;
-
-        document.getElementById('pred2Opts').addEventListener('click', function (e) {
-          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
-          var c = btn.dataset.choice;
-          state.predictions.step2 = { choice: c, correct: c === 'b' };
-          markStepDone(2);
-          renderChrome();
-          renderStep2();
-        });
-      }
-
-      /* STEP 3: 3 Incident Signatures + Visual Observation Check */
-      function renderStep3() {
         var data = {
           retry: {
             title: 'Lambda / Cloud Run Infinite Retry Loop',
@@ -620,10 +452,10 @@
             note: 'An 8xGPU instance launched for a quick experiment stays running at flat +$140/hr all weekend.'
           }
         };
-        var inc = data[ui.s3Tab];
-        var inspectedAll = Boolean(ui.s3Visited.retry && ui.s3Visited.bq && ui.s3Visited.gpu);
+        var inc = data[ui.s1Tab];
+        var inspectedAll = Boolean(ui.s1Visited.retry && ui.s1Visited.bq && ui.s1Visited.gpu);
 
-        document.getElementById('stageTitle').innerHTML = ICONS.pulse + ' ' + inc.title;
+        document.getElementById('stageTitle').innerHTML = ICONS.search + ' ' + inc.title;
         document.getElementById('stageTag').textContent = inc.tag;
 
         var towers = '';
@@ -645,7 +477,7 @@
             '</svg>' +
           '</div>';
 
-        var obs3 = state.predictions.step3;
+        var obs1 = state.predictions.step1;
         var obsOpts = [
           { id: 'a', text: 'BigQuery Scan shows repeating isolated spikes separated by flat baseline hours.' },
           { id: 'b', text: 'Orphaned GPU shows repeating isolated spikes separated by flat baseline hours.' },
@@ -657,20 +489,20 @@
           obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
             '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
             '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the 3 isometric hourly profiles you inspected, which statement matches what you observed?</p>' +
-            '<div class="options-list" id="obs3Opts" style="margin-bottom:0;">' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
               obsOpts.map(function (o) {
                 var cls = 'option-btn';
-                if (obs3) {
+                if (obs1) {
                   if (o.id === 'a') cls += ' correct';
-                  else if (obs3.choice === o.id) cls += ' wrong';
+                  else if (obs1.choice === o.id) cls += ' wrong';
                 }
                 return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
               }).join('') +
             '</div>' +
           '</div>' +
           '<div aria-live="polite">' +
-            (obs3 ? '<div class="feedback-box ' + (obs3.correct ? 'ok' : 'err') + '">' +
-              (obs3.correct
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
                 ? '<strong>Observed accurately!</strong> Scheduled unpartitioned queries produce periodic spikes on every refresh, while retry loops ramp up and orphaned VMs stay flat.'
                 : '<strong>Re-check all 3 incident tabs:</strong> Look at H3, H7, and H11 inside <strong>BigQuery Scan</strong> vs. the flat plateau of <strong>Orphaned GPU</strong>.') +
             '</div>' : '') +
@@ -680,40 +512,40 @@
         document.getElementById('stepBody').innerHTML =
           '<span class="beat-badge">Guided Visual Task</span>' +
           '<h2 class="step-h2">Reading Hourly Anomaly Signatures</h2>' +
-          taskBannerHtml(3, '1) Inspect all 3 incident signatures below (Retry Loop, BigQuery Scan, Orphaned GPU), then 2) Answer the visual observation check.') +
+          taskBannerHtml(1, '1) Inspect all 3 incident signatures below (Retry Loop, BigQuery Scan, Orphaned GPU), then 2) Answer the visual observation check.') +
           '<p class="step-copy">' + inc.note + '</p>' +
           '<div class="action-panel"><div class="seg-group" id="incBtns">' +
-            '<button type="button" class="seg-btn" data-t="retry" aria-pressed="' + (ui.s3Tab === 'retry') + '">Retry Loop ' + (ui.s3Visited.retry ? '✓' : '') + '</button>' +
-            '<button type="button" class="seg-btn" data-t="bq" aria-pressed="' + (ui.s3Tab === 'bq') + '">BigQuery Scan ' + (ui.s3Visited.bq ? '✓' : '') + '</button>' +
-            '<button type="button" class="seg-btn" data-t="gpu" aria-pressed="' + (ui.s3Tab === 'gpu') + '">Orphaned GPU ' + (ui.s3Visited.gpu ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-t="retry" aria-pressed="' + (ui.s1Tab === 'retry') + '">Retry Loop ' + (ui.s1Visited.retry ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-t="bq" aria-pressed="' + (ui.s1Tab === 'bq') + '">BigQuery Scan ' + (ui.s1Visited.bq ? '✓' : '') + '</button>' +
+            '<button type="button" class="seg-btn" data-t="gpu" aria-pressed="' + (ui.s1Tab === 'gpu') + '">Orphaned GPU ' + (ui.s1Visited.gpu ? '✓' : '') + '</button>' +
           '</div></div>' +
           obsHtml;
 
         document.getElementById('incBtns').addEventListener('click', function (e) {
           var b = e.target.closest('button[data-t]'); if (!b) return;
-          ui.s3Tab = b.dataset.t;
-          ui.s3Visited[ui.s3Tab] = true;
-          renderStep3();
+          ui.s1Tab = b.dataset.t;
+          ui.s1Visited[ui.s1Tab] = true;
+          renderStep1();
         });
-        var obsWrap = document.getElementById('obs3Opts');
+        var obsWrap = document.getElementById('obs1Opts');
         if (obsWrap) {
           obsWrap.addEventListener('click', function (e) {
             var btn = e.target.closest('button[data-choice]'); if (!btn) return;
             var c = btn.dataset.choice;
-            state.predictions.step3 = { choice: c, correct: c === 'a' };
-            if (c === 'a') markStepDone(3);
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
             else saveState();
             renderChrome();
-            renderStep3();
+            renderStep1();
           });
         }
       }
 
-      /* STEP 4: Predict Before Reveal #2 — Mystery Weekend Plateau */
-      function renderStep4() {
-        var pred = state.predictions.step4;
+      /* STEP 2: Predict Before Reveal — Mystery Weekend Plateau */
+      function renderStep2() {
+        var pred = state.predictions.step2;
         var revealed = Boolean(pred);
-        document.getElementById('stageTitle').innerHTML = ICONS.search + ' Mystery Weekend Curve (Fri 18:00 &rarr; Sun)';
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' Mystery Weekend Curve (Fri 18:00 &rarr; Sun)';
         document.getElementById('stageTag').textContent = revealed ? 'PROVISIONED IDLE' : 'PREDICT FIRST';
 
         var towers = '';
@@ -742,9 +574,9 @@
         var html =
           '<span class="beat-badge predict">Predict Before Reveal</span>' +
           '<h2 class="step-h2">Diagnose the Mystery Curve Shape</h2>' +
-          taskBannerHtml(4, 'Identify the cloud failure pattern producing this exact flat weekend plateau.') +
+          taskBannerHtml(2, 'Identify the cloud failure pattern producing this exact flat weekend plateau.') +
           '<p class="step-copy">At Friday 18:00 UTC, hourly spend jumps by exactly <code>+$140/hr</code> and stays dead flat until Monday morning. Which failure fits?</p>' +
-          '<div class="options-list" id="pred4Opts">';
+          '<div class="options-list" id="pred2Opts">';
         opts.forEach(function (o) {
           var cls = 'option-btn';
           if (pred) {
@@ -764,76 +596,60 @@
         html += '</div>';
         document.getElementById('stepBody').innerHTML = html;
 
-        document.getElementById('pred4Opts').addEventListener('click', function (e) {
+        document.getElementById('pred2Opts').addEventListener('click', function (e) {
           var btn = e.target.closest('button[data-choice]'); if (!btn) return;
           var c = btn.dataset.choice;
-          state.predictions.step4 = { choice: c, correct: c === 'b' };
-          markStepDone(4);
+          state.predictions.step2 = { choice: c, correct: c === 'b' };
+          markStepDone(2);
           renderChrome();
-          renderStep4();
+          renderStep2();
         });
       }
 
-      /* STEP 5: Hardening Challenge — Dual-Stage Triage */
-      var DRILL_TREE = {
-        root: [
-          { id: 'svc-bq', label: 'BigQuery', delta: '+$900/day (+22.5%)', next: 'bq' },
-          { id: 'svc-gce', label: 'Compute Engine', delta: '+$15/day (+0.8%)', next: 'gce' },
-          { id: 'svc-nat', label: 'Cloud NAT', delta: '+$45/day (+150% dev)', next: 'nat' }
-        ],
-        bq: [
-          { id: 'sku-scan', label: 'On-Demand Analysis (TiB Scanned)', delta: '+$895/day', next: 'scan' },
-          { id: 'sku-store', label: 'Active Table Storage', delta: '+$5/day', next: 'leaf-ok' }
-        ],
-        gce: [{ id: 'sku-vm', label: 'n2-standard-2 Instance Hours', delta: '+$15/day', next: 'leaf-ok' }],
-        nat: [{ id: 'sku-nat', label: 'Dev NAT Data Processing', delta: '+$45/day', next: 'leaf-ok' }],
-        scan: [
-          { id: 'res-dash', label: 'dashboard_v3 (unpartitioned SELECT *)', delta: '+$880/day (CULPRIT)' },
-          { id: 'res-etl', label: 'etl_nightly_partitioned', delta: '+$15/day' }
-        ]
-      };
-
-      function evalStep5() {
-        var hits = 0, fa = 0;
-        var items = CHALLENGE_EVENTS.map(function (ev) {
-          var diff = ev.spend - ev.base;
-          var pct = (diff / ev.base) * 100;
-          var alert = pct >= ui.chPct && diff >= ui.chFloor;
-          if (alert && ev.isReal) hits++;
-          if (alert && !ev.isReal) fa++;
-          return { ev: ev, diff: diff, pct: pct, alert: alert };
-        });
-        var partA = hits === 2 && fa === 0;
+      /* STEP 3: Hardening Challenge — 3-Click Drill-Down & Remediation */
+      function evalStep3() {
         var found = ui.drillPath.indexOf('res-dash') !== -1 && ui.drillSteps <= 3;
-        return { items: items, hits: hits, fa: fa, partA: partA, found: found, pass: partA && found };
+        var fixOk = ui.chFix === 'partition';
+        return { found: found, fixOk: fixOk, pass: found && fixOk };
       }
 
-      function renderStep5() {
-        var res = evalStep5();
-        document.getElementById('stageTitle').innerHTML = ICONS.search + ' Dual-Stage Anomaly Triage Stage';
-        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : '2/2 CAUGHT + 0 NOISE';
+      function renderStep3() {
+        var res = evalStep3();
+        document.getElementById('stageTitle').innerHTML = ICONS.search + ' Prod Spike Forensic Drill-Down';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'ISOLATE IN <= 3 CLICKS';
 
-        var towers = '';
-        res.items.forEach(function (it, idx) {
-          var cx = 95 + idx * 160;
-          var h = Math.max(30, Math.round((it.diff / 900) * 130));
-          var ok = (it.alert && it.ev.isReal) || (!it.alert && !it.ev.isReal);
-          var badge = it.alert ? (it.ev.isReal ? 'CAUGHT' : 'NOISE') : (it.ev.isReal ? 'MISSED' : 'IGNORED');
-          var top = ok ? '#6EE7B7' : '#FDA4AF';
-          var left = ok ? '#10B981' : '#E11D48';
-          var right = ok ? '#047857' : '#BE123C';
-          towers += isoBox(cx, 185, 34, 15, h, top, left, right, '#0F172A');
-          towers += '<text x="' + cx + '" y="' + (185 - h - 26) + '" font-size="11.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + (ok ? 'var(--savings)' : 'var(--waste)') + '">' + badge + '</text>';
-          towers += '<text x="' + cx + '" y="214" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">' + it.ev.name + '</text>';
-          towers += '<text x="' + cx + '" y="230" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">+' + it.pct.toFixed(1) + '% / +$' + it.diff + '</text>';
+        var bars = [
+          { name: 'BigQuery', delta: 900, cx: 145, top: '#FDA4AF', left: '#E11D48', right: '#BE123C', col: 'var(--waste)' },
+          { name: 'Cloud NAT', delta: 45, cx: 340, top: '#FCD34D', left: '#F59E0B', right: '#B45309', col: 'var(--warn)' },
+          { name: 'Compute Engine', delta: 15, cx: 535, top: '#93C5FD', left: '#3B82F6', right: '#1D4ED8', col: 'var(--accent)' }
+        ];
+        var svgBars = '';
+        bars.forEach(function (b) {
+          var h = Math.max(18, Math.round((b.delta / 900) * 140));
+          svgBars += isoBox(b.cx, 185, 38, 16, h, b.top, b.left, b.right, '#0F172A');
+          svgBars += '<text x="' + b.cx + '" y="' + (185 - h - 24) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + b.col + '">+$' + b.delta + '/day</text>';
+          svgBars += '<text x="' + b.cx + '" y="216" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + b.name + '</text>';
         });
 
         var curNode = ui.drillPath.length === 0 ? 'root' : ui.drillPath[ui.drillPath.length - 1];
+        var trailText = ui.drillPath.length ? ui.drillPath.join(' -> ') : 'Service Root';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Drill Clicks Used</div><div class="kpi-val num ' + (res.found ? 'savings' : (ui.drillSteps > 3 ? 'waste' : 'accent')) + '">' + ui.drillSteps + ' / 3</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Culprit Isolated</div><div class="kpi-val num ' + (res.found ? 'savings' : 'warn') + '">' + (res.found ? 'Yes ✓' : 'Pending') + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Guardrail Fix</div><div class="kpi-val num ' + (res.fixOk ? 'savings' : 'warn') + '">' + (res.fixOk ? 'Valid' : 'Check') + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas" style="margin-bottom:12px;">' +
+            '<svg viewBox="0 0 680 235" role="img" aria-label="Isometric comparison showing BigQuery +$900/day spike vs minor variances">' + svgBars + '</svg>' +
+          '</div>' +
+          '<div style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted);">Breadcrumb: <code>' + trailText + '</code></div>';
+
         var drillHtml = '';
         if (curNode === 'res-dash') {
           drillHtml = '<div class="feedback-box ok" style="margin-bottom:0;"><strong>Culprit isolated in ' + ui.drillSteps + ' clicks!</strong> <code>dashboard_v3 (unpartitioned SELECT *)</code> caused the +$880/day BigQuery spike.</div>';
         } else if (curNode === 'leaf-ok') {
-          drillHtml = '<div class="feedback-box err" style="margin-bottom:0;">Dead end — only minor variance here. Click <strong>Reset drill-down</strong> to stay &le; 3 clicks.</div>';
+          drillHtml = '<div class="feedback-box err" style="margin-bottom:0;">Dead end &mdash; only minor variance here. Click <strong>Reset drill-down</strong> to stay &le; 3 clicks.</div>';
         } else {
           var key = curNode === 'root' ? 'root' : curNode === 'svc-bq' ? 'bq' : curNode === 'svc-gce' ? 'gce' : curNode === 'svc-nat' ? 'nat' : 'scan';
           drillHtml = DRILL_TREE[key].map(function (item) {
@@ -841,68 +657,60 @@
           }).join('');
         }
 
-        document.getElementById('stageContent').innerHTML =
-          '<div class="kpi-strip">' +
-            '<div class="kpi-box"><div class="kpi-label">Part A: Caught</div><div class="kpi-val num ' + (res.partA ? 'savings' : 'waste') + '">' + res.hits + ' / 2</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">Part A: False Alarms</div><div class="kpi-val num ' + (res.fa === 0 ? 'savings' : 'waste') + '">' + res.fa + '</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">Part B: Drill Clicks</div><div class="kpi-val num ' + (res.found ? 'savings' : '') + '">' + ui.drillSteps + ' / 3</div></div>' +
-          '</div>' +
-          '<div class="stage-canvas" style="margin-bottom:12px;">' +
-            '<svg viewBox="0 0 680 245" role="img" aria-label="Four isometric telemetry towers showing detector accuracy across dev and prod">' + towers + '</svg>' +
-          '</div>' +
-          '<div class="action-panel" style="margin-bottom:0;">' +
-            '<div class="control-top"><strong>Part B: Prod Spike Drill-Down (&le; 3 clicks)</strong>' +
-            '<button type="button" class="btn" id="resetDrillBtn" style="padding:4px 9px; font-size:12px;">Reset drill-down</button></div>' +
-            '<div class="drill-list" id="drillList">' + drillHtml + '</div>' +
-          '</div>';
-
         var fb = '';
         if (ui.chRan) {
           fb = res.pass
-            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Part A catches both leaks with zero alert fatigue, and Part B isolated <code>dashboard_v3</code> in ' + ui.drillSteps + ' clicks.</div>'
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> You isolated <code>dashboard_v3</code> in ' + ui.drillSteps + ' clicks and locked down BigQuery with partitioning, column selection, and <code>maximum_bytes_billed</code>.</div>'
             : '<div class="feedback-box err"><strong>Triage incomplete:</strong> ' +
-              (!res.partA ? 'Part A requires 2/2 real leaks caught and 0 false alarms. ' : '') +
-              (!res.found ? 'Part B requires isolating <code>dashboard_v3</code> in &le; 3 clicks.' : '') +
+              (!res.found ? 'Isolate <code>dashboard_v3</code> inside Part 1 in &le; 3 clicks. ' : '') +
+              (!res.fixOk ? 'Pick the engineering guardrail in Part 2 that stops full-table scans permanently.' : '') +
               '</div>';
         }
 
         document.getElementById('stepBody').innerHTML =
           '<span class="beat-badge challenge">Hardening Challenge</span>' +
-          '<h2 class="step-h2">Zero Alert Fatigue + 3-Click Root Cause</h2>' +
-          taskBannerHtml(5, '1) Tune Part A sliders so all 4 isometric towers turn emerald (2/2 caught, 0 noise), 2) Drill down in Part B (&le; 3 clicks), then click <strong>Verify triage</strong>.') +
+          '<h2 class="step-h2">3-Click Root Cause &amp; Remediation</h2>' +
+          taskBannerHtml(3, '1) Drill down to the +$880/day culprit in &le; 3 clicks, 2) Select the right engineering guardrail, then click <strong>Verify triage &amp; fix</strong>.') +
           '<div class="action-panel">' +
-            '<div class="control-row"><div class="control-top"><label for="chPct">Part A: % Above Baseline</label><span class="num">&ge; +' + ui.chPct + '%</span></div>' +
-              '<input id="chPct" type="range" min="5" max="100" step="1" value="' + ui.chPct + '">' +
-            '</div>' +
-            '<div class="control-row"><div class="control-top"><label for="chFloor">Part A: Minimum Dollar Floor</label><span class="num">&ge; $' + ui.chFloor + '</span></div>' +
-              '<input id="chFloor" type="range" min="5" max="300" step="5" value="' + ui.chFloor + '">' +
+            '<div class="control-top"><strong>Part 1: Service &rarr; SKU &rarr; Resource Drill-Down (&le; 3 clicks)</strong>' +
+            '<button type="button" class="btn" id="resetDrillBtn" style="padding:4px 9px; font-size:12px;">Reset drill-down</button></div>' +
+            '<div class="drill-list" id="drillList">' + drillHtml + '</div>' +
+          '</div>' +
+          '<div class="action-panel">' +
+            '<strong>Part 2: Choose the Permanent Remediation Guardrail</strong>' +
+            '<div class="seg-group" id="fixBtns">' +
+              '<button type="button" class="seg-btn" data-fix="budget" aria-pressed="' + (ui.chFix === 'budget') + '">Keep SELECT * &amp; double budget</button>' +
+              '<button type="button" class="seg-btn" data-fix="delete" aria-pressed="' + (ui.chFix === 'delete') + '">Delete production BigQuery dataset</button>' +
+              '<button type="button" class="seg-btn" data-fix="partition" aria-pressed="' + (ui.chFix === 'partition') + '">Partition table + select columns + max_bytes_billed</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary" id="verifyBtn" style="margin-bottom:14px;">Verify triage</button>' +
+          '<button type="button" class="btn btn-primary" id="verifyBtn" style="margin-bottom:14px;">Verify triage &amp; fix</button>' +
           '<div aria-live="polite">' + fb + '</div>' +
           '<div class="hints-wrap">' +
-            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Your % cap must stay at or below Prod&rsquo;s spike (+22.5%), while your $ floor must sit between Dev jitter (+$12) and the Dev leak (+$45).</p></details>' +
-            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Look at the labels under the 4 towers. Set % between 10% and 22%, and $ floor between $20 and $45. Follow the +$900 BigQuery path in Part B.</p></details>' +
-            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>Set % to <code>15%</code> and $ floor to <code>$30</code>. In Part B click: <code>BigQuery</code> &rarr; <code>On-Demand Analysis</code> &rarr; <code>dashboard_v3</code>.</p></details>' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Always follow the largest dollar delta first (+$900/day), and replace full-table scans with partition pruning and byte caps.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>BigQuery (+$900/day) &rarr; On-Demand Analysis (+$895/day) &rarr; <code>dashboard_v3</code> (+$880/day).</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>Click <code>BigQuery</code> &rarr; <code>On-Demand Analysis</code> &rarr; <code>dashboard_v3</code>, select <code>Partition table + select columns + max_bytes_billed</code>, then click Verify.</p></details>' +
           '</div>';
 
-        document.getElementById('chPct').addEventListener('input', function (e) { ui.chPct = Number(e.target.value); ui.chRan = false; renderStep5(); });
-        document.getElementById('chFloor').addEventListener('input', function (e) { ui.chFloor = Number(e.target.value); ui.chRan = false; renderStep5(); });
-        document.getElementById('resetDrillBtn').addEventListener('click', function () { ui.drillPath = []; ui.drillSteps = 0; renderStep5(); });
+        document.getElementById('resetDrillBtn').addEventListener('click', function () { ui.drillPath = []; ui.drillSteps = 0; ui.chRan = false; renderStep3(); });
         document.getElementById('drillList').addEventListener('click', function (e) {
           var b = e.target.closest('button[data-next]'); if (!b) return;
-          ui.drillSteps++; ui.drillPath.push(b.dataset.next); renderStep5();
+          ui.drillSteps++; ui.drillPath.push(b.dataset.next); ui.chRan = false; renderStep3();
+        });
+        document.getElementById('fixBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-fix]'); if (!b) return;
+          ui.chFix = b.dataset.fix; ui.chRan = false; renderStep3();
         });
         document.getElementById('verifyBtn').addEventListener('click', function () {
           ui.chRan = true;
-          var check = evalStep5();
+          var check = evalStep3();
           if (check.pass) {
             state.challengePassed = true;
             state.completedAt = new Date().toISOString();
-            markStepDone(5);
+            markStepDone(3);
           }
           renderChrome();
-          renderStep5();
+          renderStep3();
         });
         document.querySelectorAll('.hints-wrap details').forEach(function (d) {
           d.addEventListener('toggle', function () {
@@ -914,42 +722,42 @@
         });
       }
 
-      /* STEP 6: Transfer Check & Printable Takeaway Card */
-      function renderStep6() {
-        var pred = state.predictions.step6;
-        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Section 5 Takeaway Reference Card';
+      /* STEP 4: Transfer Check & Printable Takeaway Card */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 5B Takeaway Reference Card';
         document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
 
         document.getElementById('stageContent').innerHTML =
           '<div class="takeaway-card">' +
-            '<h3>Mental Model: Precision Alerts + Fast Attribution</h3>' +
+            '<h3>Mental Model: Curve Shape = Root Cause</h3>' +
             '<ul>' +
-              '<li><strong>Pair % + $ floor</strong>: Prevents noisy alerts on tiny dev accounts and silent leaks in large prod accounts.</li>' +
-              '<li><strong>Weekday-aware baselines</strong>: Eliminates Monday rebound false alarms after weekend troughs.</li>' +
-              '<li><strong>Read the curve shape</strong>: Flat step = idle VM/GPU; exponential = retry loop; sawtooth = periodic query scan.</li>' +
-              '<li><strong>Route to owners fast</strong>: Deliver real-time alerts to the owning team&rsquo;s Slack/PagerDuty with the exact resource ID.</li>' +
+              '<li><strong>Flat step plateau</strong>: Provisioned hourly resource (GPU, VM, NAT Gateway) left running idle.</li>' +
+              '<li><strong>Exponential ramp</strong>: Misconfigured serverless DLQ or retry loop amplifying failures.</li>' +
+              '<li><strong>Periodic sawtooth spikes</strong>: Scheduled unpartitioned analytical queries scanning full tables.</li>' +
+              '<li><strong>Hard guardrails</strong>: Enforce <code>maximum_bytes_billed</code>, retry caps, and idle GPU auto-stop TTLs.</li>' +
             '</ul>' +
           '</div>' +
           '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
         document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
 
         var opts = [
-          { id: 'a', text: 'Email a single monthly PDF summary of all anomalies to the central Finance inbox.' },
-          { id: 'b', text: 'Send real-time Slack alerts with the failing service tag directly to the owning team.' },
-          { id: 'c', text: 'Lower the alert threshold to 1% globally so teams review dozens of daily emails.' },
-          { id: 'd', text: 'Disable automated alerts completely and audit cloud spending once every fiscal quarter.' }
+          { id: 'a', text: 'Pair DLQ max-retry caps, BigQuery maximum_bytes_billed limits, and auto-shutdown TTLs on GPU sandboxes.' },
+          { id: 'b', text: 'Ask developers to manually check the cloud billing console every Friday evening before leaving work.' },
+          { id: 'c', text: 'Increase monthly cloud budgets by 50% so scheduled unpartitioned queries never trigger budget alarms.' },
+          { id: 'd', text: 'Turn off hourly billing granularity so anomaly charts smooth out sudden serverless or query spikes.' }
         ];
 
         var html =
           '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
-          '<h2 class="step-h2">Operationalizing Anomaly Response</h2>' +
-          taskBannerHtml(6, 'Select the fastest feedback loop to stop runaway cloud leaks and print your takeaway card.') +
-          '<p class="step-copy">A runaway retry loop can burn $5,000 before Monday morning. Which notification workflow prevents prolonged waste?</p>' +
+          '<h2 class="step-h2">Preventing Repeat Cost Incidents</h2>' +
+          taskBannerHtml(4, 'Select the architectural guardrail that stops repeat incidents automatically and print your takeaway card.') +
+          '<p class="step-copy">Your team resolved three anomalies this quarter (retry loop, unpartitioned BigQuery cron, idle GPU). How do you prevent all three classes from recurring?</p>' +
           '<div class="options-list" id="transferOpts">';
         opts.forEach(function (o) {
           var cls = 'option-btn';
           if (pred) {
-            if (o.id === 'b') cls += ' correct';
+            if (o.id === 'a') cls += ' correct';
             else if (pred.choice === o.id) cls += ' wrong';
           }
           html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
@@ -958,8 +766,8 @@
         if (pred) {
           html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
             (pred.correct
-              ? '<strong>Fast feedback loop.</strong> Routing precise alerts directly to the owning engineering team cuts mean-time-to-resolve from weeks to minutes.'
-              : '<strong>Too slow or too noisy.</strong> Monthly PDFs and quarterly audits arrive weeks too late; owner-routed real-time alerts stop leaks immediately.') +
+              ? '<strong>Preventative engineering wins.</strong> Hard quotas, byte caps, retry bounds, and idle TTLs stop runaway burn before an alert even needs to fire.'
+              : '<strong>Detection alone isn&rsquo;t enough.</strong> Pair fast alerts with hard engineering limits (retry caps, <code>maximum_bytes_billed</code>, and idle TTLs).') +
             '</div>';
         }
         html += '</div>';
@@ -968,10 +776,10 @@
         document.getElementById('transferOpts').addEventListener('click', function (e) {
           var btn = e.target.closest('button[data-choice]'); if (!btn) return;
           var c = btn.dataset.choice;
-          state.predictions.step6 = { choice: c, correct: c === 'b' };
-          if (c === 'b') markStepDone(6);
+          state.predictions.step4 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(4);
           renderChrome();
-          renderStep6();
+          renderStep4();
         });
       }
 
@@ -980,9 +788,7 @@
         if (ui.step === 1) renderStep1();
         else if (ui.step === 2) renderStep2();
         else if (ui.step === 3) renderStep3();
-        else if (ui.step === 4) renderStep4();
-        else if (ui.step === 5) renderStep5();
-        else renderStep6();
+        else renderStep4();
       }
 
       document.getElementById('prevBtn').addEventListener('click', function () {
@@ -992,7 +798,7 @@
         var el = document.activeElement;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
         if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
-        else if (e.key === 'ArrowRight' && ui.step < TOTAL_STEPS) goToStep(ui.step + 1);
+        else if (e.key === 'ArrowRight' && ui.step < maxUnlockedStep()) goToStep(ui.step + 1);
       });
 
       var resetArmed = false;
@@ -1010,9 +816,8 @@
         resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
         safeDel('finops-lab:' + LESSON_ID);
         state = loadState();
-        ui.s1Mode = 'static'; ui.s1Visited = { static: true };
-        ui.s3Tab = 'retry'; ui.s3Visited = { retry: true };
-        ui.chPct = 35; ui.chFloor = 100; ui.drillPath = []; ui.drillSteps = 0; ui.chRan = false;
+        ui.s1Tab = 'retry'; ui.s1Visited = { retry: true };
+        ui.drillPath = []; ui.drillSteps = 0; ui.chFix = 'budget'; ui.chRan = false;
         goToStep(1);
       });
 

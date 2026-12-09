@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0B1020">
-  <title>Tagging, Labels &amp; Cost Allocation — FinOps Visual Lab</title>
+  <title>AWS Tags, GCP Labels &amp; Activation Lag — FinOps Visual Lab</title>
   <style>
     :root {
       color-scheme: dark;
@@ -76,6 +76,8 @@
     .step-pill.done { border-color: var(--savings); color: var(--savings); }
     .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
     .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .step-pill:disabled { opacity: 0.42; cursor: not-allowed; }
+    .step-pill:disabled:hover { border-color: var(--border); color: var(--text-muted); }
     .topbar-right { display: flex; align-items: center; gap: 8px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -118,8 +120,6 @@
       border: 1px solid var(--border); border-radius: 10px; padding: 12px;
     }
     svg { display: block; max-width: 100%; height: auto; }
-    .conduit-flow { stroke-dasharray: 8 6; animation: flowPulse 1.6s linear infinite; }
-    @keyframes flowPulse { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
 
     .task-banner {
       display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
@@ -151,11 +151,12 @@
     }
     .seg-group { display: flex; flex-wrap: wrap; gap: 8px; }
     .seg-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
       border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
       font-size: 13px; font-weight: 500; cursor: pointer;
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
+    .seg-btn.mono { font-family: var(--font-mono); font-size: 12px; }
     .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
     .seg-btn[aria-pressed="true"] {
       background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
@@ -171,25 +172,42 @@
     .res-btn.tagged { border-color: var(--savings); background-color: var(--savings-soft); }
     .res-btn.untagged { border-color: var(--waste); }
 
-    .hcl-box {
-      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75;
-      background-color: var(--code-bg); border: 1px solid var(--border);
-      border-radius: 8px; padding: 13px; margin-bottom: 12px; overflow-x: auto;
+    .rule-box {
+      padding: 11px 13px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background-color: var(--surface-elevated); margin-bottom: 12px; font-size: 13px;
     }
-    .code-token {
-      display: inline-flex; align-items: center; padding: 2px 9px; margin: 2px 0; border-radius: 5px;
-      font-family: var(--font-mono); font-size: 12px; font-weight: 600;
-      border: 1px dashed var(--warn); background-color: var(--warn-soft); color: var(--warn); cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-    .code-token.active-edit { border-style: solid; border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent); }
-    .code-token.fixed { border-style: solid; border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+    .rule-box strong { display: block; margin-bottom: 4px; color: var(--accent); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .rule-box ul { margin: 0; padding-left: 18px; color: var(--text-muted); }
+    .rule-box li { margin-bottom: 3px; }
 
-    .token-picker {
-      padding: 12px; border-radius: 8px; border: 1px solid var(--accent);
-      background-color: var(--surface-elevated); margin-bottom: 14px;
+    .hcl-code {
+      margin: 12px 0 0; padding: 14px; border-radius: 8px;
+      background-color: var(--code-bg); border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;
+      overflow-x: auto; white-space: pre;
     }
-    .token-picker-head { font-size: 12.5px; font-weight: 650; margin-bottom: 8px; color: var(--accent); }
+    .hcl-cmt { color: var(--text-muted); }
+    .hcl-kw { color: var(--accent); font-weight: 700; }
+    .hcl-ok { color: var(--savings); font-weight: 600; }
+    .hcl-err { color: var(--waste); font-weight: 600; }
+    .hcl-warn { color: var(--warn); font-weight: 600; }
+
+    .fix-card {
+      padding: 12px 13px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--surface-elevated); margin-bottom: 10px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .fix-card.card-ok { border-color: var(--savings); }
+    .fix-card.card-err { border-color: var(--waste); }
+    .fix-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .fix-title { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .fix-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+    .fix-badge {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .fix-badge.ok { border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+    .fix-badge.err { border-color: var(--waste); background-color: var(--waste-soft); color: var(--waste); }
 
     .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
     .option-btn {
@@ -204,7 +222,8 @@
     .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
     .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
     .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
-    .feedback-box.info { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .feedback-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .feedback-box li { margin-bottom: 4px; }
     code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
 
     .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
@@ -250,8 +269,8 @@
       <div class="topbar-left">
         <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
         <div>
-          <div class="lesson-title">Tagging, Labels &amp; Cost Allocation</div>
-          <div class="phase-tag">Section 4 &middot; Cloud Cost Management</div>
+          <div class="lesson-title">AWS Tags, GCP Labels &amp; Activation Lag</div>
+          <div class="phase-tag">Section 4 &middot; Cloud Cost Management (Lab 4A)</div>
         </div>
       </div>
       <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
@@ -275,7 +294,7 @@
       <div id="stepBody"></div>
       <div class="step-footer">
         <button type="button" class="btn" id="prevBtn">Previous step</button>
-        <span class="step-counter num" id="stepCounter">Step 1 of 6</span>
+        <span class="step-counter num" id="stepCounter">Step 1 of 4</span>
         <div id="nextSlot"></div>
       </div>
     </section>
@@ -287,8 +306,8 @@
     (function () {
       'use strict';
 
-      var LESSON_ID = 'sec4-tagging-allocation';
-      var TOTAL_STEPS = 6;
+      var LESSON_ID = 'sec4a-tagging-labels';
+      var TOTAL_STEPS = 4;
       var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
       var ICONS = {
@@ -316,20 +335,25 @@
       var ui = {
         step: 1,
         s1Tags: { rds: false, redis: false, kafka: false },
-        s3Rule: 'unallocated',
-        s3Visited: { unallocated: true },
         chSearch: 'untagged',
         chOrders: 'typo',
         chMl: 'invalid',
-        chSplit: 'unallocated',
-        activeToken: 'search',
         chRan: false
       };
 
+      function maxUnlockedStep() {
+        var step = 1;
+        while (step < TOTAL_STEPS && state.completedSteps[String(step)]) {
+          step++;
+        }
+        return step;
+      }
+
       function getInitialStep() {
+        var maxStep = maxUnlockedStep();
         var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
-        if (!isNaN(q) && q >= 1 && q <= TOTAL_STEPS) return q;
-        return (state.lastStep >= 1 && state.lastStep <= TOTAL_STEPS) ? state.lastStep : 1;
+        if (!isNaN(q) && q >= 1 && q <= maxStep) return q;
+        return (state.lastStep >= 1 && state.lastStep <= maxStep) ? state.lastStep : 1;
       }
       function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
       function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
@@ -373,7 +397,7 @@
       }
 
       function goToStep(n) {
-        var next = Math.max(1, Math.min(TOTAL_STEPS, n));
+        var next = Math.max(1, Math.min(maxUnlockedStep(), n));
         ui.step = next; state.lastStep = next;
         if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
         saveState();
@@ -382,18 +406,26 @@
       }
 
       function renderChrome() {
+        var maxUnlocked = maxUnlockedStep();
         var pills = document.getElementById('stepPills');
         pills.innerHTML = '';
         for (var i = 1; i <= TOTAL_STEPS; i++) {
           (function (stepNum) {
             var btn = document.createElement('button');
+            var unlocked = stepNum <= maxUnlocked;
             btn.type = 'button'; btn.className = 'step-pill';
             if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
             if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
             if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
-            btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+            if (!unlocked) {
+              btn.disabled = true;
+              btn.title = 'Complete Step ' + (stepNum - 1) + ' first';
+              btn.setAttribute('aria-label', 'Step ' + stepNum + ' (locked)');
+            } else {
+              btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+              btn.addEventListener('click', function () { goToStep(stepNum); });
+            }
             btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
-            btn.addEventListener('click', function () { goToStep(stepNum); });
             pills.appendChild(btn);
           })(i);
         }
@@ -403,7 +435,11 @@
         nextSlot.innerHTML = '';
         if (ui.step < TOTAL_STEPS) {
           var nb = document.createElement('button');
-          nb.type = 'button'; nb.className = 'btn btn-primary'; nb.textContent = 'Next step';
+          var canAdvance = Boolean(state.completedSteps[String(ui.step)]);
+          nb.type = 'button'; nb.className = 'btn btn-primary';
+          nb.disabled = !canAdvance;
+          nb.textContent = canAdvance ? 'Next step' : 'Complete step to continue';
+          if (!canAdvance) nb.title = 'Answer and complete the current step task to unlock the next step';
           nb.addEventListener('click', function () { goToStep(ui.step + 1); });
           nextSlot.appendChild(nb);
         } else {
@@ -521,7 +557,7 @@
         }
       }
 
-      /* STEP 2: Predict Before Reveal #1 — Tag Activation Lag */
+      /* STEP 2: Predict Before Reveal — Tag Activation Lag */
       function renderStep2() {
         var pred = state.predictions.step2;
         var revealed = Boolean(pred);
@@ -531,7 +567,7 @@
         var blocks = '';
         for (var d = 0; d < 10; d++) {
           var cx = 74 + d * 58;
-          var isPost = d >= 6; // Days 18-30
+          var isPost = d >= 6;
           if (!revealed) {
             blocks += isoBox(cx, 200, 20, 9, 44, '#334155', '#1E293B', '#0F172A', '#64748B');
           } else if (isPost) {
@@ -599,362 +635,230 @@
         });
       }
 
-      /* STEP 3: Shared Cost Split + Visual Observation Check */
-      function renderStep3() {
-        var direct = { checkout: 5000, search: 2000, data: 1000 };
-        var shared = { checkout: 0, search: 0, data: 0, unalloc: 0 };
-        if (ui.s3Rule === 'unallocated') shared.unalloc = 4000;
-        else if (ui.s3Rule === 'even') { shared.checkout = 1333; shared.search = 1333; shared.data = 1334; }
-        else { shared.checkout = 2500; shared.search = 1000; shared.data = 500; }
-
-        var visitedBoth = Boolean(ui.s3Visited.even && ui.s3Visited.proportional);
-
-        document.getElementById('stageTitle').innerHTML = ICONS.tag + ' Isometric Shared Platform Split ($4,000 Pool)';
-        document.getElementById('stageTag').textContent = ui.s3Rule.toUpperCase();
-
-        var stacks = [
-          { name: 'Checkout', cx: 115, d: direct.checkout, s: shared.checkout },
-          { name: 'Search', cx: 265, d: direct.search, s: shared.search },
-          { name: 'Data', cx: 415, d: direct.data, s: shared.data }
-        ];
-        var svgStacks = '';
-        stacks.forEach(function (st) {
-          var hD = Math.round((st.d / 8000) * 190);
-          var hS = Math.round((st.s / 8000) * 190);
-          svgStacks += isoBox(st.cx, 255, 36, 16, hD, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A');
-          if (hS > 0) {
-            svgStacks += isoBox(st.cx, 255 - hD, 36, 16, hS, '#FCD34D', '#F59E0B', '#B45309', '#0F172A');
-          }
-          var total = st.d + st.s;
-          svgStacks += '<text x="' + st.cx + '" y="' + (255 - hD - hS - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text)">' + fmtUSD0.format(total) + '</text>';
-          svgStacks += '<text x="' + st.cx + '" y="284" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + st.name + '</text>';
-          if (st.s > 0) {
-            svgStacks += '<text x="' + st.cx + '" y="300" font-size="11" font-family="var(--font-mono)" text-anchor="middle" fill="var(--warn)">+$' + st.s + ' shared</text>';
-          }
-        });
-        if (shared.unalloc > 0) {
-          var hU = Math.round((4000 / 8000) * 190);
-          svgStacks += isoBox(565, 255, 36, 16, hU, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A');
-          svgStacks += '<text x="565" y="' + (255 - hU - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">$4,000</text>';
-          svgStacks += '<text x="565" y="284" font-size="12" font-weight="600" text-anchor="middle" fill="var(--waste)">Unallocated</text>';
+      /* STEP 3: Hardening Challenge — Fix 3 Broken Terraform Tags & GCP Labels */
+      var HCL_OPTS = {
+        search: {
+          untagged: '{ Name = "search-index" }',
+          case: '{ Team = "search" }',
+          ok: '{ team = "search" }'
+        },
+        orders: {
+          typo: '{ Team = "checkout" }',
+          none: '{}',
+          ok: '{ team = "checkout" }'
+        },
+        ml: {
+          invalid: '{ team = "Data Platform" }',
+          upper: '{ team = "Data_Platform" }',
+          ok: '{ team = "data-platform" }'
         }
+      };
 
-        document.getElementById('stageContent').innerHTML =
-          '<div class="kpi-strip">' +
-            '<div class="kpi-box"><div class="kpi-label">Data Total (Direct $1k)</div><div class="kpi-val num ' + (ui.s3Rule === 'even' ? 'waste' : 'savings') + '">' + fmtUSD0.format(direct.data + shared.data) + '</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">Data Shared Markup</div><div class="kpi-val num warn">+' + Math.round((shared.data / direct.data) * 100) + '%</div></div>' +
-          '</div>' +
-          '<div class="stage-canvas">' +
-            '<svg viewBox="0 0 680 315" role="img" aria-label="Stacked isometric bars comparing direct spend and shared platform allocation rules">' +
-              svgStacks +
-            '</svg>' +
-          '</div>';
-
-        var obs3 = state.predictions.step3;
-        var obsOpts = [
-          { id: 'a', text: 'Data drops by $834, falling from $2,334 under Even Split down to $1,500 under Proportional.' },
-          { id: 'b', text: 'Data rises by $500, climbing from $1,500 under Even Split up to $2,000 under Proportional.' },
-          { id: 'c', text: 'Data drops by $1,334, falling from $2,334 under Even Split down to $1,000 under Proportional.' },
-          { id: 'd', text: 'Data stays unchanged at $2,334 because shared costs always divide equally across three teams.' }
-        ];
-        var obsHtml = '';
-        if (visitedBoth) {
-          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
-            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
-            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the amber shared block on Data between <strong>Even Split</strong> and <strong>Proportional Split</strong>, how does Data&rsquo;s total monthly charge change?</p>' +
-            '<div class="options-list" id="obs3Opts" style="margin-bottom:0;">' +
-              obsOpts.map(function (o) {
-                var cls = 'option-btn';
-                if (obs3) {
-                  if (o.id === 'a') cls += ' correct';
-                  else if (obs3.choice === o.id) cls += ' wrong';
-                }
-                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
-          '<div aria-live="polite">' +
-            (obs3 ? '<div class="feedback-box ' + (obs3.correct ? 'ok' : 'err') + '">' +
-              (obs3.correct
-                ? '<strong>Observed accurately!</strong> Even Split hits small teams with an unfair +133% tax ($2,334); Proportional Split aligns shared platform cost to actual usage ($1,500).'
-                : '<strong>Re-check Data&rsquo;s KPI card:</strong> Click Even Split ($2,334) and Proportional Split ($1,500) and compare the exact difference.') +
-            '</div>' : '') +
-          '</div>';
-        }
-
-        document.getElementById('stepBody').innerHTML =
-          '<span class="beat-badge">Guided Visual Task</span>' +
-          '<h2 class="step-h2">Splitting Shared Kubernetes &amp; NAT Costs</h2>' +
-          taskBannerHtml(3, '1) Click both <strong>Even Split</strong> and <strong>Proportional Split</strong> to inspect the amber shared blocks, then 2) Answer the visual observation check below.') +
-          '<p class="step-copy">Whether you present shared costs for visibility (<strong>Showback</strong>) or transfer budget between cost centers (<strong>Chargeback</strong>), flat even splits punish small teams.</p>' +
-          '<div class="action-panel"><div class="seg-group" id="splitBtns">' +
-            '<button type="button" class="seg-btn" data-r="unallocated" aria-pressed="' + (ui.s3Rule === 'unallocated') + '">Keep Unallocated</button>' +
-            '<button type="button" class="seg-btn" data-r="even" aria-pressed="' + (ui.s3Rule === 'even') + '">Even Split (1/3 each)</button>' +
-            '<button type="button" class="seg-btn" data-r="proportional" aria-pressed="' + (ui.s3Rule === 'proportional') + '">Proportional Split</button>' +
-          '</div></div>' +
-          obsHtml;
-
-        document.getElementById('splitBtns').addEventListener('click', function (e) {
-          var b = e.target.closest('button[data-r]');
-          if (!b) return;
-          ui.s3Rule = b.dataset.r;
-          ui.s3Visited[ui.s3Rule] = true;
-          renderStep3();
-        });
-        var obsWrap = document.getElementById('obs3Opts');
-        if (obsWrap) {
-          obsWrap.addEventListener('click', function (e) {
-            var btn = e.target.closest('button[data-choice]');
-            if (!btn) return;
-            var c = btn.dataset.choice;
-            state.predictions.step3 = { choice: c, correct: c === 'a' };
-            if (c === 'a') markStepDone(3);
-            else saveState();
-            renderChrome();
-            renderStep3();
-          });
-        }
-      }
-
-      /* STEP 4: Predict Before Reveal #2 — Case Sensitivity & GCP Labels */
-      function renderStep4() {
-        var pred = state.predictions.step4;
-        var revealed = Boolean(pred);
-        document.getElementById('stageTitle').innerHTML = ICONS.target + ' AWS Tag Keys vs. GCP Project Hierarchy';
-        document.getElementById('stageTag').textContent = revealed ? 'CASE TRAP REVEALED' : 'PREDICT FIRST';
-
-        document.getElementById('stageContent').innerHTML =
-          '<div class="hcl-box" style="margin-bottom:12px;">' +
-            '<div># AWS EC2 &rarr; tags = { <span style="color:var(--savings)">team</span> = "checkout" }  ($2,000)</div>' +
-            '<div># AWS S3  &rarr; tags = { <span style="color:var(--waste)">Team</span> = "checkout" }  ($900)</div>' +
-            '<div># GCP VM  &rarr; labels = { <span style="color:var(--waste)">team = "Data Platform"</span> }</div>' +
-          '</div>' +
-          '<div class="stage-canvas">' +
-            '<svg viewBox="0 0 680 215" role="img" aria-label="Isometric reveal showing fragmented AWS tag buckets versus unified GCP project boundary">' +
-              (revealed
-                ? isoBox(170, 175, 42, 18, 92, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
-                  '<text x="170" y="55" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--accent)">team=checkout: $2,000</text>' +
-                  isoBox(310, 175, 42, 18, 44, '#FDA4AF', '#E11D48', '#BE123C', '#0F172A') +
-                  '<text x="310" y="102" font-size="12" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--waste)">Missing team: $900</text>' +
-                  isoBox(510, 175, 48, 20, 134, '#6EE7B7', '#10B981', '#047857', '#0F172A') +
-                  '<text x="510" y="18" font-size="12.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--savings)">GCP Project: $2,900</text>' +
-                  '<text x="240" y="202" font-size="11.5" text-anchor="middle" fill="var(--text-muted)">AWS Case-Sensitive Split</text>' +
-                  '<text x="510" y="202" font-size="11.5" text-anchor="middle" fill="var(--savings)">Structural Boundary</text>'
-                : '<text x="340" y="112" font-size="13.5" text-anchor="middle" fill="var(--text-muted)">Commit to a prediction to inspect how AWS &amp; GCP group these resources</text>') +
-            '</svg>' +
-          '</div>';
-
-        var opts = [
-          { id: 'a', text: 'AWS automatically merges team and Team into one combined checkout bucket.' },
-          { id: 'b', text: 'AWS treats team and Team as separate keys, leaving S3 unallocated under team.' },
-          { id: 'c', text: 'GCP accepts uppercase spaces inside labels and auto-normalizes them at billing.' },
-          { id: 'd', text: 'Terraform silently lowercases all AWS tag keys before sending API requests.' }
-        ];
-
-        var html =
-          '<span class="beat-badge predict">Predict Before Reveal</span>' +
-          '<h2 class="step-h2">Case Sensitivity &amp; Label Schema Trap</h2>' +
-          taskBannerHtml(4, 'Predict how AWS Cost Explorer groups <code>team</code> vs. <code>Team</code> before revealing the isometric split.') +
-          '<p class="step-copy">One module writes <code>team = "checkout"</code> while another writes <code>Team = "checkout"</code>. When FinOps groups Cost Explorer by <code>team</code>, what happens?</p>' +
-          '<div class="options-list" id="pred4Opts">';
-        opts.forEach(function (o) {
-          var cls = 'option-btn';
-          if (pred) {
-            if (o.id === 'b') cls += ' correct';
-            else if (pred.choice === o.id) cls += ' wrong';
-          }
-          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
-        });
-        html += '</div><div aria-live="polite">';
-        if (pred) {
-          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
-            (pred.correct
-              ? '<strong>Sharp eye.</strong> AWS tag keys are strictly case-sensitive (<code>team</code> &ne; <code>Team</code>), and GCP labels reject uppercase/spaces at deploy time.'
-              : '<strong>Tag sprawl catches everyone.</strong> AWS splits <code>team</code> and <code>Team</code> into unrelated buckets, while GCP rejects uppercase/spaces in labels outright.') +
-            '</div>';
-        }
-        html += '</div>';
-        document.getElementById('stepBody').innerHTML = html;
-
-        document.getElementById('pred4Opts').addEventListener('click', function (e) {
-          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
-          var c = btn.dataset.choice;
-          state.predictions.step4 = { choice: c, correct: c === 'b' };
-          markStepDone(4);
-          renderChrome();
-          renderStep4();
-        });
-      }
-
-      /* STEP 5: Hardening Challenge — Clickable Inline HCL Tokens */
-      function evalStep5() {
+      function evalStep3() {
         var direct = { checkout: 4850, search: 2600, data: 750 };
         var unalloc = 0;
         var errors = [];
+        var fixedCount = 0;
 
-        if (ui.chSearch === 'ok') direct.search += 900;
-        else if (ui.chSearch === 'case') { unalloc += 900; errors.push('search_index uses uppercase "Team" key instead of lowercase "team".'); }
-        else { unalloc += 900; errors.push('search_index ($900) is missing the team tag.'); }
-
-        if (ui.chOrders === 'ok') direct.checkout += 650;
-        else { unalloc += 650; errors.push('orders DynamoDB ($650) does not use lowercase team = "checkout".'); }
-
-        if (ui.chMl === 'ok') direct.data += 250;
-        else { unalloc += 250; errors.push('ml_worker ($250) fails GCP lowercase/hyphen label syntax.'); }
-
-        var shared = { checkout: 0, search: 0, data: 0 };
-        if (ui.chSplit === 'unallocated') {
-          unalloc += 4000;
-          errors.push('Shared $4,000 EKS+NAT pool is still sitting in Unallocated.');
-        } else if (ui.chSplit === 'even') {
-          shared.checkout = 1333; shared.search = 1333; shared.data = 1334;
-          errors.push('Even split charges Data $1,334 (> $800 fairness cap).');
+        if (ui.chSearch === 'ok') {
+          direct.search += 900;
+          fixedCount++;
+        } else if (ui.chSearch === 'case') {
+          unalloc += 900;
+          errors.push('Resource 1 (search_index): AWS tag keys are case-sensitive — "Team" does not match lowercase "team".');
         } else {
-          var dSum = direct.checkout + direct.search + direct.data;
-          shared.checkout = Math.round(4000 * (direct.checkout / dSum));
-          shared.search = Math.round(4000 * (direct.search / dSum));
-          shared.data = 4000 - shared.checkout - shared.search;
+          unalloc += 900;
+          errors.push('Resource 1 (search_index): Missing the required "team" tag key ("Name" alone does not allocate team cost).');
         }
-        var unallocPct = (unalloc / 14000) * 100;
-        var pass = unallocPct < 5 && errors.length === 0 && ui.chSplit === 'proportional' && shared.data <= 800;
-        return { direct: direct, shared: shared, unalloc: unalloc, unallocPct: unallocPct, errors: errors, pass: pass };
+
+        if (ui.chOrders === 'ok') {
+          direct.checkout += 650;
+          fixedCount++;
+        } else if (ui.chOrders === 'typo') {
+          unalloc += 650;
+          errors.push('Resource 2 (orders): Change uppercase "Team" to lowercase "team" so AWS groups it with checkout.');
+        } else {
+          unalloc += 650;
+          errors.push('Resource 2 (orders): Empty tags {} leaves $650/mo unallocated.');
+        }
+
+        if (ui.chMl === 'ok') {
+          direct.data += 250;
+          fixedCount++;
+        } else {
+          unalloc += 250;
+          errors.push('Resource 3 (ml_worker): GCP labels reject uppercase letters and spaces — use lowercase kebab-case "data-platform".');
+        }
+
+        var unallocPct = (unalloc / 10000) * 100;
+        var pass = unalloc === 0 && errors.length === 0;
+        return { direct: direct, unalloc: unalloc, unallocPct: unallocPct, fixedCount: fixedCount, errors: errors, pass: pass };
       }
 
-      function renderStep5() {
-        var res = evalStep5();
-        document.getElementById('stageTitle').innerHTML = ICONS.terminal + ' Live Isometric Allocation Audit ($14,000)';
-        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'TARGET < 5% UNALLOCATED';
+      function renderStep3() {
+        var res = evalStep3();
+        document.getElementById('stageTitle').innerHTML = ICONS.terminal + ' Live Terraform Allocation Audit ($10,000 Direct Spend)';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'TARGET 0.0% UNALLOCATED';
 
         var cols = [
-          { name: 'checkout', val: res.direct.checkout + res.shared.checkout, cx: 110, top: '#93C5FD', left: '#3B82F6', right: '#1D4ED8', col: 'var(--accent)' },
-          { name: 'search', val: res.direct.search + res.shared.search, cx: 260, top: '#6EE7B7', left: '#10B981', right: '#047857', col: 'var(--savings)' },
-          { name: 'data-platform', val: res.direct.data + res.shared.data, cx: 410, top: '#FCD34D', left: '#F59E0B', right: '#B45309', col: 'var(--warn)' },
-          { name: 'Unallocated', val: res.unalloc, cx: 560, top: '#FDA4AF', left: 'url(#wasteHatch5)', right: '#BE123C', col: 'var(--waste)' }
+          { name: 'checkout', val: res.direct.checkout, cx: 110, top: '#93C5FD', left: '#3B82F6', right: '#1D4ED8', col: 'var(--accent)' },
+          { name: 'search', val: res.direct.search, cx: 260, top: '#6EE7B7', left: '#10B981', right: '#047857', col: 'var(--savings)' },
+          { name: 'data-platform', val: res.direct.data, cx: 410, top: '#FCD34D', left: '#F59E0B', right: '#B45309', col: 'var(--warn)' },
+          { name: 'Unallocated', val: res.unalloc, cx: 560, top: '#FDA4AF', left: 'url(#wasteHatch3)', right: '#BE123C', col: 'var(--waste)' }
         ];
         var svgCols = '';
         cols.forEach(function (c) {
-          var h = Math.round((c.val / 8000) * 190);
-          if (h > 0) svgCols += isoBox(c.cx, 235, 36, 16, h, c.top, c.left, c.right, '#0F172A');
-          else svgCols += '<ellipse cx="' + c.cx + '" cy="235" rx="34" ry="12" fill="none" stroke="var(--savings)" stroke-dasharray="4 3"/>';
-          svgCols += '<text x="' + c.cx + '" y="' + Math.max(24, 235 - h - 26) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + c.col + '">' + fmtUSD0.format(c.val) + '</text>';
-          svgCols += '<text x="' + c.cx + '" y="264" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + c.name + '</text>';
+          var h = Math.round((c.val / 6000) * 165);
+          if (h > 0) svgCols += isoBox(c.cx, 200, 34, 15, h, c.top, c.left, c.right, '#0F172A');
+          else svgCols += '<ellipse cx="' + c.cx + '" cy="200" rx="32" ry="11" fill="none" stroke="var(--savings)" stroke-dasharray="4 3"/>';
+          svgCols += '<text x="' + c.cx + '" y="' + Math.max(22, 200 - h - 24) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="' + c.col + '">' + fmtUSD0.format(c.val) + '</text>';
+          svgCols += '<text x="' + c.cx + '" y="226" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">' + c.name + '</text>';
         });
+
+        function hclSpan(isOk, txt) {
+          var cls = isOk ? 'hcl-ok' : (ui.chRan ? 'hcl-err' : 'hcl-warn');
+          return '<span class="' + cls + '">' + txt + '</span>';
+        }
+
+        var hclPreview =
+          '<pre class="hcl-code">' +
+          '<span class="hcl-cmt"># FinOps Standard: lowercase key "team"</span>\n' +
+          '<span class="hcl-cmt"># Allowed values: "checkout" | "search" | "data-platform"</span>\n\n' +
+          '<span class="hcl-kw">resource</span> "aws_s3_bucket" "search_index" {  <span class="hcl-cmt"># $900/mo &middot; Owner: search</span>\n' +
+          '  tags = ' + hclSpan(ui.chSearch === 'ok', HCL_OPTS.search[ui.chSearch]) + '\n' +
+          '}\n\n' +
+          '<span class="hcl-kw">resource</span> "aws_dynamodb_table" "orders" { <span class="hcl-cmt"># $650/mo &middot; Owner: checkout</span>\n' +
+          '  tags = ' + hclSpan(ui.chOrders === 'ok', HCL_OPTS.orders[ui.chOrders]) + '\n' +
+          '}\n\n' +
+          '<span class="hcl-kw">resource</span> "google_compute_instance" "ml_worker" { <span class="hcl-cmt"># $250/mo &middot; Owner: data-platform</span>\n' +
+          '  labels = ' + hclSpan(ui.chMl === 'ok', HCL_OPTS.ml[ui.chMl]) + '\n' +
+          '}' +
+          '</pre>';
 
         document.getElementById('stageContent').innerHTML =
           '<div class="kpi-strip">' +
-            '<div class="kpi-box"><div class="kpi-label">Unallocated %</div><div class="kpi-val num ' + (res.unallocPct < 5 ? 'savings' : 'waste') + '">' + res.unallocPct.toFixed(1) + '%</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">Data Shared Charge</div><div class="kpi-val num ' + (res.shared.data <= 800 && ui.chSplit === 'proportional' ? 'savings' : 'warn') + '">' + fmtUSD0.format(res.shared.data) + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Unallocated %</div><div class="kpi-val num ' + (res.unalloc === 0 ? 'savings' : 'waste') + '">' + res.unallocPct.toFixed(1) + '%</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Fixed Resources</div><div class="kpi-val num ' + (res.fixedCount === 3 ? 'savings' : 'warn') + '">' + res.fixedCount + ' / 3</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">Schema Errors</div><div class="kpi-val num ' + (res.errors.length === 0 ? 'savings' : 'waste') + '">' + res.errors.length + '</div></div>' +
           '</div>' +
           '<div class="stage-canvas">' +
-            '<svg viewBox="0 0 680 280" role="img" aria-label="Live audit isometric pillars showing allocated teams and unallocated spend">' +
-              '<defs><pattern id="wasteHatch5" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/></pattern></defs>' +
+            '<svg viewBox="0 0 680 242" role="img" aria-label="Live audit isometric pillars showing team spend and unallocated spend">' +
+              '<defs><pattern id="wasteHatch3" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/></pattern></defs>' +
               svgCols +
             '</svg>' +
-          '</div>';
+          '</div>' +
+          hclPreview;
 
-        var cfg = {
-          search: {
-            label: '1. aws_s3_bucket.search_index ($900 · Owner: search):',
+        var cards = [
+          {
+            key: 'search',
+            title: '1 of 3 &middot; aws_s3_bucket.search_index ($900/mo)',
+            meta: 'Owning team: <code>search</code> &middot; Needs standard lowercase <code>team</code> key.',
             current: ui.chSearch,
+            okId: 'ok',
             opts: [
               { id: 'untagged', label: '{ Name = "search-index" }' },
               { id: 'case', label: '{ Team = "search" }' },
               { id: 'ok', label: '{ team = "search" }' }
             ]
           },
-          orders: {
-            label: '2. aws_dynamodb_table.orders ($650 · Owner: checkout):',
+          {
+            key: 'orders',
+            title: '2 of 3 &middot; aws_dynamodb_table.orders ($650/mo)',
+            meta: 'Owning team: <code>checkout</code> &middot; Watch AWS case sensitivity.',
             current: ui.chOrders,
+            okId: 'ok',
             opts: [
               { id: 'typo', label: '{ Team = "checkout" }' },
               { id: 'none', label: '{}' },
               { id: 'ok', label: '{ team = "checkout" }' }
             ]
           },
-          ml: {
-            label: '3. google_compute_instance.ml_worker ($250 · Owner: data-platform):',
+          {
+            key: 'ml',
+            title: '3 of 3 &middot; google_compute_instance.ml_worker ($250/mo)',
+            meta: 'Owning team: <code>data-platform</code> &middot; GCP rejects uppercase &amp; spaces.',
             current: ui.chMl,
+            okId: 'ok',
             opts: [
               { id: 'invalid', label: '{ team = "Data Platform" }' },
               { id: 'upper', label: '{ team = "Data_Platform" }' },
               { id: 'ok', label: '{ team = "data-platform" }' }
             ]
-          },
-          split: {
-            label: '4. shared_eks_nat_pool ($4,000 · Cap: Data <= $800):',
-            current: ui.chSplit,
-            opts: [
-              { id: 'unallocated', label: 'split = "unallocated"' },
-              { id: 'even', label: 'split = "even_33_pct"' },
-              { id: 'proportional', label: 'split = "proportional"' }
-            ]
           }
-        };
+        ];
 
-        var act = cfg[ui.activeToken];
-        var txtSearch = cfg.search.opts.find(function (o) { return o.id === ui.chSearch; }).label;
-        var txtOrders = cfg.orders.opts.find(function (o) { return o.id === ui.chOrders; }).label;
-        var txtMl = cfg.ml.opts.find(function (o) { return o.id === ui.chMl; }).label;
-        var txtSplit = cfg.split.opts.find(function (o) { return o.id === ui.chSplit; }).label;
+        var cardsHtml = cards.map(function (c) {
+          var isOk = c.current === c.okId;
+          var cardCls = 'fix-card';
+          var badgeHtml = '<span class="fix-badge">Pending check</span>';
+          if (ui.chRan) {
+            cardCls += isOk ? ' card-ok' : ' card-err';
+            badgeHtml = isOk
+              ? '<span class="fix-badge ok">Valid ✓</span>'
+              : '<span class="fix-badge err">Broken</span>';
+          }
+          var pills = c.opts.map(function (o) {
+            return '<button type="button" class="seg-btn mono" data-card="' + c.key + '" data-val="' + o.id + '" aria-pressed="' + (c.current === o.id) + '">' + o.label + '</button>';
+          }).join('');
+          return '<div class="' + cardCls + '">' +
+            '<div class="fix-card-head"><span class="fix-title">' + c.title + '</span>' + badgeHtml + '</div>' +
+            '<div class="fix-meta">' + c.meta + '</div>' +
+            '<div class="seg-group">' + pills + '</div>' +
+          '</div>';
+        }).join('');
 
         var fb = '';
         if (ui.chRan) {
           fb = res.pass
-            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Unallocated dropped to <code>0.0%</code>, all AWS tags &amp; GCP labels match schema rules, and Data receives a fair <code>$400</code> (10%) proportional share.</div>'
-            : '<div class="feedback-box err"><strong>Issues remaining:</strong> ' + res.errors.join(' ') + '</div>';
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> All 3 Terraform blocks follow schema rules, Unallocated dropped from <code>$1,800</code> to <code>$0 (0.0%)</code>, and every dollar maps cleanly to its owning team.</div>'
+            : '<div class="feedback-box err"><strong>Fix the remaining issue(s):</strong><ul>' + res.errors.map(function (er) { return '<li>' + er + '</li>'; }).join('') + '</ul></div>';
         }
 
         document.getElementById('stepBody').innerHTML =
           '<span class="beat-badge challenge">Hardening Challenge</span>' +
-          '<h2 class="step-h2">Fix Broken HCL Tags &amp; Shared Split</h2>' +
-          taskBannerHtml(5, 'Click each dashed token in the Terraform/policy block below to fix unallocated spend (&lt;5%) and keep Data&rsquo;s shared charge &le; $800, then click <strong>Validate allocation</strong>.') +
-          '<div class="hcl-box">' +
-            '<div># Standard key: team in {"checkout", "search", "data-platform"}</div>' +
-            '<div>aws_s3_bucket.search_index.tags = <button type="button" class="code-token ' + (ui.activeToken === 'search' ? 'active-edit' : '') + (ui.chSearch === 'ok' ? ' fixed' : '') + '" data-tok="search">' + txtSearch + '</button></div>' +
-            '<div>aws_dynamodb_table.orders.tags = <button type="button" class="code-token ' + (ui.activeToken === 'orders' ? 'active-edit' : '') + (ui.chOrders === 'ok' ? ' fixed' : '') + '" data-tok="orders">' + txtOrders + '</button></div>' +
-            '<div>google_compute_instance.ml_worker.labels = <button type="button" class="code-token ' + (ui.activeToken === 'ml' ? 'active-edit' : '') + (ui.chMl === 'ok' ? ' fixed' : '') + '" data-tok="ml">' + txtMl + '</button></div>' +
-            '<div>shared_eks_nat_pool.rule = <button type="button" class="code-token ' + (ui.activeToken === 'split' ? 'active-edit' : '') + (ui.chSplit === 'proportional' ? ' fixed' : '') + '" data-tok="split">' + txtSplit + '</button></div>' +
+          '<h2 class="step-h2">Fix the 3 Broken Terraform Tags &amp; Labels</h2>' +
+          taskBannerHtml(3, 'Select the compliant tag/label value in all 3 resource cards below so Unallocated drops to <code>0.0%</code>, then click <strong>Validate Terraform tags</strong>.') +
+          '<div class="rule-box">' +
+            '<strong>Schema Rules (AWS &amp; GCP)</strong>' +
+            '<ul>' +
+              '<li><strong>AWS Tags:</strong> Keys are case-sensitive &mdash; always use lowercase <code>team</code> (never <code>Team</code> or <code>Name</code>).</li>' +
+              '<li><strong>GCP Labels:</strong> Only lowercase letters, digits, hyphens (<code>-</code>), and underscores (<code>_</code>) &mdash; no uppercase or spaces.</li>' +
+            '</ul>' +
           '</div>' +
-          '<div class="token-picker">' +
-            '<div class="token-picker-head">' + act.label + '</div>' +
-            '<div class="seg-group" id="tokenChoices">' +
-              act.opts.map(function (o) {
-                return '<button type="button" class="seg-btn" data-val="' + o.id + '" aria-pressed="' + (act.current === o.id) + '">' + o.label + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
-          '<button type="button" class="btn btn-primary" id="validateBtn" style="margin-bottom:14px;">Validate allocation</button>' +
+          cardsHtml +
+          '<button type="button" class="btn btn-primary" id="validateBtn" style="margin: 4px 0 14px;">Validate Terraform tags</button>' +
           '<div aria-live="polite">' + fb + '</div>' +
           '<div class="hints-wrap">' +
-            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Standardize lowercase keys across AWS tags, follow GCP&rsquo;s lowercase-only label regex, and scale shared costs proportionally to direct spend.</p></details>' +
-            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Resources 1 &amp; 2 break because of uppercase <code>Team</code>; GCP rejects spaces and uppercase letters in <code>ml_worker</code>; Even split charges Data $1,334.</p></details>' +
-            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>Set <code>team = "search"</code>, <code>team = "checkout"</code>, <code>team = "data-platform"</code>, and <code>split = "proportional"</code> ($400 Data share).</p></details>' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Standardize on the exact lowercase key <code>team</code> across AWS tags, and remove all uppercase letters and spaces from GCP label values.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Resources 1 &amp; 2 fail because <code>Team</code> has a capital T (or is missing). Resource 3 fails because <code>"Data Platform"</code> and <code>"Data_Platform"</code> contain uppercase letters.</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>Choose <code>{ team = "search" }</code> for Resource 1, <code>{ team = "checkout" }</code> for Resource 2, and <code>{ team = "data-platform" }</code> for Resource 3, then click Validate.</p></details>' +
           '</div>';
 
-        document.querySelectorAll('.code-token').forEach(function (btn) {
-          btn.addEventListener('click', function () { ui.activeToken = btn.dataset.tok; renderStep5(); });
+        document.querySelectorAll('button[data-card]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var k = b.dataset.card;
+            var v = b.dataset.val;
+            if (k === 'search') ui.chSearch = v;
+            else if (k === 'orders') ui.chOrders = v;
+            else if (k === 'ml') ui.chMl = v;
+            ui.chRan = false;
+            renderStep3();
+          });
         });
-        document.getElementById('tokenChoices').addEventListener('click', function (e) {
-          var b = e.target.closest('button[data-val]'); if (!b) return;
-          if (ui.activeToken === 'search') ui.chSearch = b.dataset.val;
-          else if (ui.activeToken === 'orders') ui.chOrders = b.dataset.val;
-          else if (ui.activeToken === 'ml') ui.chMl = b.dataset.val;
-          else ui.chSplit = b.dataset.val;
-          ui.chRan = false;
-          renderStep5();
-        });
+
         document.getElementById('validateBtn').addEventListener('click', function () {
           ui.chRan = true;
-          var check = evalStep5();
+          var check = evalStep3();
           if (check.pass) {
             state.challengePassed = true;
             state.completedAt = new Date().toISOString();
-            markStepDone(5);
+            markStepDone(3);
           }
           renderChrome();
-          renderStep5();
+          renderStep3();
         });
+
         document.querySelectorAll('.hints-wrap details').forEach(function (d) {
           d.addEventListener('toggle', function () {
             if (d.open) {
@@ -965,20 +869,20 @@
         });
       }
 
-      /* STEP 6: Transfer Check & Printable Takeaway Card */
-      function renderStep6() {
-        var pred = state.predictions.step6;
-        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Section 4 Takeaway Reference Card';
+      /* STEP 4: Transfer Check & Printable Takeaway Card */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 4A Takeaway Reference Card';
         document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
 
         document.getElementById('stageContent').innerHTML =
           '<div class="takeaway-card">' +
-            '<h3>Mental Model: Structure Beats Heroic Cleanup</h3>' +
+            '<h3>Mental Model: Tag Hygiene at Deploy Time</h3>' +
             '<ul>' +
-              '<li><strong>Forward-only activation</strong>: Activate AWS cost allocation keys on Day 0—never expect historical backfill.</li>' +
+              '<li><strong>Forward-only activation</strong>: Activate AWS cost allocation keys on Day 0 &mdash; never expect historical backfill.</li>' +
               '<li><strong>Strict casing &amp; regex</strong>: Enforce lowercase kebab-case across AWS tags and GCP labels.</li>' +
-              '<li><strong>Account / Project isolation</strong>: Accounts (AWS) and Folders/Projects (GCP) allocate untaggable resources automatically.</li>' +
-              '<li><strong>Fair shared splits</strong>: Allocate shared Kubernetes/NAT pools proportionally by usage, not flat even splits.</li>' +
+              '<li><strong>Shift-left enforcement</strong>: Use Terraform <code>default_tags</code> and CI policy checks to reject broken PRs before deploy.</li>' +
+              '<li><strong>Structural safety net</strong>: Pair tags with team-scoped AWS accounts or GCP projects for untaggable services.</li>' +
             '</ul>' +
           '</div>' +
           '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
@@ -994,7 +898,7 @@
         var html =
           '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
           '<h2 class="step-h2">Preventing Future Tag Drift</h2>' +
-          taskBannerHtml(6, 'Select the automation guardrail that keeps unallocated spend below 5% permanently and print your takeaway card.') +
+          taskBannerHtml(4, 'Select the automation guardrail that prevents tag drift permanently and print your takeaway card.') +
           '<p class="step-copy">You cleaned up unallocated spend today, but engineers deploy 40 Terraform PRs a week. Which guardrail prevents tag drift permanently?</p>' +
           '<div class="options-list" id="transferOpts">';
         opts.forEach(function (o) {
@@ -1019,10 +923,10 @@
         document.getElementById('transferOpts').addEventListener('click', function (e) {
           var btn = e.target.closest('button[data-choice]'); if (!btn) return;
           var c = btn.dataset.choice;
-          state.predictions.step6 = { choice: c, correct: c === 'a' };
-          if (c === 'a') markStepDone(6);
+          state.predictions.step4 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(4);
           renderChrome();
-          renderStep6();
+          renderStep4();
         });
       }
 
@@ -1031,9 +935,7 @@
         if (ui.step === 1) renderStep1();
         else if (ui.step === 2) renderStep2();
         else if (ui.step === 3) renderStep3();
-        else if (ui.step === 4) renderStep4();
-        else if (ui.step === 5) renderStep5();
-        else renderStep6();
+        else renderStep4();
       }
 
       document.getElementById('prevBtn').addEventListener('click', function () {
@@ -1043,7 +945,7 @@
         var el = document.activeElement;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
         if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
-        else if (e.key === 'ArrowRight' && ui.step < TOTAL_STEPS) goToStep(ui.step + 1);
+        else if (e.key === 'ArrowRight' && ui.step < maxUnlockedStep()) goToStep(ui.step + 1);
       });
 
       var resetArmed = false;
@@ -1062,9 +964,7 @@
         safeDel('finops-lab:' + LESSON_ID);
         state = loadState();
         ui.s1Tags = { rds: false, redis: false, kafka: false };
-        ui.s3Rule = 'unallocated'; ui.s3Visited = { unallocated: true };
-        ui.chSearch = 'untagged'; ui.chOrders = 'typo'; ui.chMl = 'invalid'; ui.chSplit = 'unallocated';
-        ui.activeToken = 'search'; ui.chRan = false;
+        ui.chSearch = 'untagged'; ui.chOrders = 'typo'; ui.chMl = 'invalid'; ui.chRan = false;
         goToStep(1);
       });
 

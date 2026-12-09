@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1020">
+  <title>Blended, Unblended, Fully Loaded Rates &amp; FOCUS Ledger — FinOps Visual Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B1020; --surface: #121A2D; --surface-elevated: #19233B;
+      --border: #263454; --border-strong: #3E5382;
+      --text: #E6EDF7; --text-muted: #93A7C8; --code-bg: #0C1324;
+      --dot-color: rgba(148, 163, 184, 0.14);
+      --accent: #60A5FA; --accent-solid: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.18);
+      --savings: #34D399; --savings-solid: #10B981; --savings-soft: rgba(16, 185, 129, 0.16);
+      --warn: #FBBF24; --warn-solid: #D97706; --warn-soft: rgba(245, 158, 11, 0.16);
+      --waste: #FB7185; --waste-solid: #E11D48; --waste-soft: rgba(244, 63, 94, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #F4F6FA; --surface: #FFFFFF; --surface-elevated: #EAF0F7;
+      --border: #CBD5E1; --border-strong: #94A3B8;
+      --text: #0F172A; --text-muted: #475569; --code-bg: #F1F5F9;
+      --dot-color: rgba(15, 23, 42, 0.11);
+      --accent: #1D4ED8; --accent-solid: #1D4ED8; --accent-soft: #DBEAFE;
+      --savings: #0F766E; --savings-solid: #0D9488; --savings-soft: #CCFBF1;
+      --warn: #B45309; --warn-solid: #D97706; --warn-soft: #FEF3C7;
+      --waste: #BE123C; --waste-solid: #E11D48; --waste-soft: #FFE4E6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; background: var(--accent-solid); color: #FFFFFF;
+      padding: 8px 14px; border-radius: 6px; z-index: 1000; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    button, a, summary { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .icon { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: -3px; }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background-color: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 7px;
+      background-color: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); display: grid; place-items: center;
+    }
+    .lesson-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+    .phase-tag {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .step-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-pill {
+      min-width: 34px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .step-pill.visited { background-color: var(--surface-elevated); color: var(--text); }
+    .step-pill.done { border-color: var(--savings); color: var(--savings); }
+    .step-pill[aria-current="step"] { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; }
+    .step-pill.done[aria-current="step"] { background-color: var(--savings-solid); border-color: var(--savings-solid); color: #FFFFFF; }
+    .step-pill:disabled { opacity: 0.42; cursor: not-allowed; }
+    .step-pill:disabled:hover { border-color: var(--border); color: var(--text-muted); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background-color: var(--accent-solid); border-color: var(--accent-solid); color: #FFFFFF; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background-color: var(--accent-solid); border-color: var(--accent-solid); }
+    .btn-danger { border-color: var(--waste); color: var(--waste); }
+    .btn-danger:hover { background-color: var(--waste-soft); }
+
+    .workspace {
+      max-width: 1400px; margin: 0 auto; padding: 20px 18px 34px;
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr); gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .pane { background-color: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .stage-title { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 12px; border-radius: 8px; background-color: var(--surface-elevated); border: 1px solid var(--border); }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.savings { color: var(--savings); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.waste { color: var(--waste); }
+
+    .stage-canvas {
+      width: 100%; overflow-x: auto; background-color: var(--code-bg);
+      background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    svg { display: block; max-width: 100%; height: auto; }
+    .iso-clickable { cursor: pointer; transition: opacity 0.2s ease; }
+    .iso-clickable:hover { opacity: 0.92; }
+
+    .task-banner {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .task-banner.completed { border-color: var(--savings); background-color: var(--savings-soft); }
+    .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; }
+    .task-status {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .task-banner.completed .task-status { border-color: var(--savings); color: var(--savings); font-weight: 700; }
+    .task-text { margin: 0; font-size: 13.5px; color: var(--text); }
+
+    .beat-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 5px; margin-bottom: 10px;
+      background-color: var(--accent-soft); color: var(--accent);
+    }
+    .beat-badge.challenge { background-color: var(--waste-soft); color: var(--waste); }
+    .beat-badge.debrief { background-color: var(--savings-soft); color: var(--savings); }
+    .step-h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+    .step-copy { margin: 0 0 14px; color: var(--text-muted); max-width: 65ch; }
+
+    .action-panel {
+      display: grid; gap: 10px; padding: 14px; border-radius: 8px;
+      background-color: var(--surface-elevated); border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .seg-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { border-color: var(--border-strong); background-color: var(--code-bg); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+
+    table.ledger-table {
+      width: 100%; border-collapse: collapse; font-size: 12.5px;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; margin-top: 12px;
+    }
+    table.ledger-table th, table.ledger-table td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.ledger-table th { font-family: var(--font-sans); font-weight: 600; color: var(--text-muted); background-color: var(--surface-elevated); }
+    .ledger-row-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; border-radius: 6px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text);
+      font-family: var(--font-mono); font-size: 12.5px; text-align: left; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .ledger-row-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .ledger-row-btn[aria-pressed="true"] { border-color: var(--accent); background-color: var(--accent-soft); font-weight: 600; }
+
+    .fix-card {
+      padding: 12px 13px; border-radius: 8px; border: 1px solid var(--border);
+      background-color: var(--surface-elevated); margin-bottom: 10px;
+      transition: border-color 0.15s ease;
+    }
+    .fix-card.card-ok { border-color: var(--savings); }
+    .fix-card.card-err { border-color: var(--waste); }
+    .fix-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .fix-title { font-size: 13px; font-weight: 700; color: var(--text); }
+    .fix-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+    .fix-badge {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background-color: var(--surface); color: var(--text-muted);
+    }
+    .fix-badge.ok { border-color: var(--savings); background-color: var(--savings-soft); color: var(--savings); }
+    .fix-badge.err { border-color: var(--waste); background-color: var(--waste-soft); color: var(--waste); }
+
+    .options-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .option-btn {
+      text-align: left; padding: 11px 13px; border-radius: 7px; border: 1px solid var(--border);
+      background-color: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .option-btn:hover { background-color: var(--surface-elevated); border-color: var(--border-strong); }
+    .option-btn.correct { border-color: var(--savings); background-color: var(--savings-soft); }
+    .option-btn.wrong { border-color: var(--waste); background-color: var(--waste-soft); }
+
+    .feedback-box { padding: 12px 14px; border-radius: 7px; border: 1px solid var(--border); font-size: 13.5px; margin-bottom: 14px; }
+    .feedback-box.ok { background-color: var(--savings-soft); border-color: var(--savings); }
+    .feedback-box.err { background-color: var(--waste-soft); border-color: var(--waste); }
+    .feedback-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .feedback-box li { margin-bottom: 4px; }
+    code { font-family: var(--font-mono); font-size: 12.5px; background-color: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
+
+    .hints-wrap { display: grid; gap: 8px; margin-bottom: 14px; }
+    details.hint-item {
+      border: 1px solid var(--border); border-radius: 6px;
+      background-color: var(--surface-elevated); padding: 8px 12px; font-size: 13.5px;
+    }
+    details.hint-item summary { cursor: pointer; font-weight: 600; }
+    details.hint-item p { margin: 8px 0 2px; color: var(--text-muted); }
+
+    .step-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; border-top: 1px solid var(--border); margin-top: 8px;
+    }
+    .step-counter { font-size: 13px; color: var(--text-muted); }
+
+    .takeaway-card {
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
+      background-color: var(--surface-elevated); margin-bottom: 14px;
+    }
+    .takeaway-card h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .takeaway-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .takeaway-card li { margin-bottom: 6px; font-size: 13.5px; }
+    .disclaimer { max-width: 1400px; margin: 0 auto 24px; padding: 0 18px; font-size: 12.5px; color: var(--text-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      .topbar, .step-footer, .no-print { display: none !important; }
+      body { background: #FFFFFF; color: #000000; }
+      .workspace { display: block; padding: 0; }
+      .pane { border: none; padding: 0; background: #FFFFFF; }
+      .takeaway-card { border: 1px solid #000000; background: #FFFFFF; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-pane">Skip to lesson steps</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand-mark" id="brandIcon" aria-hidden="true"></div>
+        <div>
+          <div class="lesson-title">Blended, Unblended, Fully Loaded &amp; FOCUS</div>
+          <div class="phase-tag">Section 6 &middot; Financial Concepts (Lab 6B)</div>
+        </div>
+      </div>
+      <nav class="step-pills" id="stepPills" aria-label="Lesson steps"></nav>
+      <div class="topbar-right">
+        <button type="button" class="btn" id="themeToggle" aria-label="Toggle color theme"></button>
+        <button type="button" class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" id="visual-pane" aria-label="Isometric visual simulation stage">
+      <div class="stage-header">
+        <h1 class="stage-title" id="stageTitle">Isometric Stage</h1>
+        <span class="phase-tag num" id="stageTag">RATE MODELS</span>
+      </div>
+      <div id="stageContent"></div>
+    </section>
+
+    <section class="pane" id="step-pane" aria-label="Step task and narrative">
+      <div id="stepBody"></div>
+      <div class="step-footer">
+        <button type="button" class="btn" id="prevBtn">Previous step</button>
+        <span class="step-counter num" id="stepCounter">Step 1 of 4</span>
+        <div id="nextSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="disclaimer">Simulated prices are realistic educational baselines (USD), not live provider quotes.</p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LESSON_ID = 'sec6b-rates-focus-ledger';
+      var TOTAL_STEPS = 4;
+      var fmtUSD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+      var ICONS = {
+        layers: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        target: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        terminal: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        sun: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+        moon: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        print: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+      };
+
+      var JAN_ROWS = [
+        { id: 'r1', resource: 'compute-sp-1yr', cat: 'Purchase', status: 'Purchase', billed: 12000, effective: 0 },
+        { id: 'r2', resource: 'api-ec2-covered', cat: 'Usage', status: 'Used', billed: 0, effective: 1000 },
+        { id: 'r3', resource: 'compute-sp-idle', cat: 'Usage', status: 'Unused', billed: 0, effective: 200 },
+        { id: 'r4', resource: 'worker-ondemand', cat: 'Usage', status: 'NULL', billed: 2400, effective: 2400 },
+        { id: 'r5', resource: 'logs-storage', cat: 'Usage', status: 'NULL', billed: 600, effective: 600 },
+        { id: 'r6', resource: 'regional-vat', cat: 'Tax', status: 'NULL', billed: 300, effective: 300 }
+      ];
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { window.localStorage.removeItem(k); } catch (_) {} }
+
+      function loadState() {
+        var def = { lastStep: 1, visitedSteps: [1], completedSteps: {}, predictions: {}, challengePassed: false, hintsUsed: 0, completedAt: null };
+        var raw = safeGet('finops-lab:' + LESSON_ID);
+        if (!raw) return def;
+        try { return Object.assign(def, JSON.parse(raw)); } catch (_) { return def; }
+      }
+
+      var state = loadState();
+      var ui = {
+        step: 1,
+        s1SelectedRate: 'unblended',
+        s1Inspected: { unblended: true },
+        s2Picked: [],
+        s2Verified: false,
+        chBasis: 'blended',
+        chOverhead: 'exclude',
+        chUnused: 'hide',
+        chRan: false
+      };
+
+      function maxUnlockedStep() {
+        var step = 1;
+        while (step < TOTAL_STEPS && state.completedSteps[String(step)]) {
+          step++;
+        }
+        return step;
+      }
+
+      function getInitialStep() {
+        var maxStep = maxUnlockedStep();
+        var q = parseInt(new URLSearchParams(window.location.search).get('step'), 10);
+        if (!isNaN(q) && q >= 1 && q <= maxStep) return q;
+        return (state.lastStep >= 1 && state.lastStep <= maxStep) ? state.lastStep : 1;
+      }
+      function saveState() { safeSet('finops-lab:' + LESSON_ID, JSON.stringify(state)); }
+      function markStepDone(n) { state.completedSteps[String(n)] = true; saveState(); }
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#0B1020' : '#F4F6FA');
+        document.getElementById('themeToggle').innerHTML = (t === 'dark' ? ICONS.sun + ' Light' : ICONS.moon + ' Dark');
+      }
+      var theme = safeGet('finops-lab:theme') || 'dark';
+      applyTheme(theme);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        safeSet('finops-lab:theme', theme);
+        applyTheme(theme);
+      });
+      document.getElementById('brandIcon').innerHTML = ICONS.layers;
+
+      function isoBox(cx, baseY, rx, ry, h, topFill, leftFill, rightFill, strokeCol, extraAttrs) {
+        if (h <= 0) return '';
+        var p = {
+          bf: [cx, baseY + ry], br: [cx + rx, baseY], bb: [cx, baseY - ry], bl: [cx - rx, baseY],
+          tf: [cx, baseY + ry - h], tr: [cx + rx, baseY - h], tb: [cx, baseY - ry - h], tl: [cx - rx, baseY - h]
+        };
+        function pts(arr) { return arr.map(function (pt) { return pt[0] + ',' + pt[1]; }).join(' '); }
+        return '<g ' + (extraAttrs || '') + '>' +
+          '<polygon points="' + pts([p.bl, p.bf, p.tf, p.tl]) + '" fill="' + leftFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.bf, p.br, p.tr, p.tf]) + '" fill="' + rightFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+          '<polygon points="' + pts([p.tb, p.tr, p.tf, p.tl]) + '" fill="' + topFill + '" stroke="' + strokeCol + '" stroke-width="1"/>' +
+        '</g>';
+      }
+
+      function taskBannerHtml(stepNum, text) {
+        var done = Boolean(state.completedSteps[String(stepNum)]);
+        return '<div class="task-banner' + (done ? ' completed' : '') + '">' +
+          '<div class="task-head"><span>' + ICONS.target + ' Step Task</span>' +
+          '<span class="task-status">' + (done ? 'Completed ✓' : 'Task pending') + '</span></div>' +
+          '<p class="task-text">' + text + '</p>' +
+        '</div>';
+      }
+
+      function goToStep(n) {
+        var next = Math.max(1, Math.min(maxUnlockedStep(), n));
+        ui.step = next; state.lastStep = next;
+        if (state.visitedSteps.indexOf(next) === -1) state.visitedSteps.push(next);
+        saveState();
+        try { window.history.replaceState(null, '', '?step=' + next + window.location.hash); } catch (_) {}
+        render();
+      }
+
+      function renderChrome() {
+        var maxUnlocked = maxUnlockedStep();
+        var pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        for (var i = 1; i <= TOTAL_STEPS; i++) {
+          (function (stepNum) {
+            var btn = document.createElement('button');
+            var unlocked = stepNum <= maxUnlocked;
+            btn.type = 'button'; btn.className = 'step-pill';
+            if (state.visitedSteps.indexOf(stepNum) !== -1) btn.classList.add('visited');
+            if (state.completedSteps[String(stepNum)]) btn.classList.add('done');
+            if (stepNum === ui.step) btn.setAttribute('aria-current', 'step');
+            if (!unlocked) {
+              btn.disabled = true;
+              btn.title = 'Complete Step ' + (stepNum - 1) + ' first';
+              btn.setAttribute('aria-label', 'Step ' + stepNum + ' (locked)');
+            } else {
+              btn.setAttribute('aria-label', 'Go to step ' + stepNum);
+              btn.addEventListener('click', function () { goToStep(stepNum); });
+            }
+            btn.textContent = state.completedSteps[String(stepNum)] ? (stepNum + ' ✓') : String(stepNum);
+            pills.appendChild(btn);
+          })(i);
+        }
+        document.getElementById('prevBtn').disabled = ui.step <= 1;
+        document.getElementById('stepCounter').textContent = 'Step ' + ui.step + ' of ' + TOTAL_STEPS;
+        var nextSlot = document.getElementById('nextSlot');
+        nextSlot.innerHTML = '';
+        if (ui.step < TOTAL_STEPS) {
+          var nb = document.createElement('button');
+          var canAdvance = Boolean(state.completedSteps[String(ui.step)]);
+          nb.type = 'button'; nb.className = 'btn btn-primary';
+          nb.disabled = !canAdvance;
+          nb.textContent = canAdvance ? 'Next step' : 'Complete step to continue';
+          if (!canAdvance) nb.title = 'Answer and complete the current step task to unlock the next step';
+          nb.addEventListener('click', function () { goToStep(ui.step + 1); });
+          nextSlot.appendChild(nb);
+        } else {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn btn-primary'; rb.textContent = 'Restart lab';
+          rb.addEventListener('click', function () { goToStep(1); });
+          nextSlot.appendChild(rb);
+        }
+      }
+
+      /* STEP 1: Unblended vs. Blended vs. Amortized vs. Fully Loaded */
+      function renderStep1() {
+        var models = {
+          unblended: {
+            name: 'Unblended Rate',
+            alpha: '$0.080/hr', beta: '$0.120/hr', orgUnit: '$0.100/hr', overhead: 'Excluded ($0)',
+            hA: 48, hB: 72, hOv: 0,
+            desc: 'Raw per-resource line-item rate. Team Alpha gets credit for its SP discount ($0.08/hr) while Team Beta pays On-Demand ($0.12/hr), but Enterprise Support & Shared Platform overhead ($28) are missing.'
+          },
+          blended: {
+            name: 'Blended Rate',
+            alpha: '$0.100/hr', beta: '$0.100/hr', orgUnit: '$0.100/hr', overhead: 'Excluded ($0)',
+            hA: 60, hB: 60, hOv: 0,
+            desc: 'Averages all compute spend into one flat rate ($0.10/hr). Team Alpha gets penalized +25% while Team Beta gets subsidized, distorting accountability — and shared overhead is still missing.'
+          },
+          amortized: {
+            name: 'Amortized Rate',
+            alpha: '$0.080/hr', beta: '$0.120/hr', orgUnit: '$0.100/hr', overhead: 'Excluded ($0)',
+            hA: 48, hB: 72, hOv: 0,
+            desc: 'Spreads upfront commitments fairly over time so Alpha keeps its true $0.08/hr rate without Jan cash spikes, yet omits Enterprise Support & Shared Platform fees ($28).'
+          },
+          loaded: {
+            name: 'Fully Loaded Cost',
+            alpha: '$0.094/hr', beta: '$0.134/hr', orgUnit: '$0.114/hr', overhead: 'Included (+$28)',
+            hA: 48, hB: 72, hOv: 18,
+            desc: 'Combines amortized team compute rates with allocated Enterprise Support & Shared Platform overhead (+$0.014/hr), giving true $0.114/hr unit economics without hiding Alpha vs. Beta rate differences.'
+          }
+        };
+        var cur = models[ui.s1SelectedRate];
+
+        document.getElementById('stageTitle').innerHTML = ICONS.layers + ' Rate Model Inspector (1,000h Alpha + 1,000h Beta)';
+        document.getElementById('stageTag').textContent = cur.name.toUpperCase();
+
+        var keys = ['unblended', 'blended', 'amortized', 'loaded'];
+        var stacksSvg = '';
+        keys.forEach(function (k, idx) {
+          var m = models[k];
+          var cx = 100 + idx * 155;
+          var active = ui.s1SelectedRate === k;
+          var inspected = Boolean(ui.s1Inspected[k]);
+          var stroke = active ? 'var(--accent)' : '#0F172A';
+          var opacity = active ? '1' : '0.68';
+          var grp = '<g class="iso-clickable" role="button" tabindex="0" data-rate="' + k + '" aria-label="Inspect ' + m.name + '" opacity="' + opacity + '">';
+          if (active) {
+            grp += '<rect x="' + (cx - 64) + '" y="46" width="128" height="232" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>';
+          }
+          grp += isoBox(cx - 24, 228, 19, 9, m.hA, '#6EE7B7', '#10B981', '#047857', stroke);
+          if (m.hOv > 0) grp += isoBox(cx - 24, 228 - m.hA, 19, 9, m.hOv, '#FCD34D', '#F59E0B', '#B45309', stroke);
+          grp += isoBox(cx + 24, 228, 19, 9, m.hB, '#93C5FD', '#3B82F6', '#1D4ED8', stroke);
+          if (m.hOv > 0) grp += isoBox(cx + 24, 228 - m.hB, 19, 9, m.hOv, '#FCD34D', '#F59E0B', '#B45309', stroke);
+          grp += '<text x="' + (cx - 24) + '" y="250" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">A:' + m.alpha.replace('/hr', '') + '</text>';
+          grp += '<text x="' + (cx + 24) + '" y="250" font-size="10.5" font-family="var(--font-mono)" text-anchor="middle" fill="var(--text-muted)">B:' + m.beta.replace('/hr', '') + '</text>';
+          grp += '<text x="' + cx + '" y="270" font-size="12" font-weight="700" text-anchor="middle" fill="' + (active ? 'var(--accent)' : 'var(--text)') + '">' + m.name.replace(' Cost', '').replace(' Rate', '') + (inspected ? ' ✓' : '') + '</text>';
+          grp += '</g>';
+          stacksSvg += grp;
+        });
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Team Alpha (SP)</div><div class="kpi-val num savings">' + cur.alpha + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Team Beta (On-Demand)</div><div class="kpi-val num accent">' + cur.beta + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Support + Shared</div><div class="kpi-val num warn">' + cur.overhead + '</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Org Effective Unit Rate</div><div class="kpi-val num">' + cur.orgUnit + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 300" role="img" aria-label="Four clickable isometric rate stacks comparing Unblended, Blended, Amortized, and Fully Loaded rates">' +
+              '<text x="340" y="24" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text-muted)">Click any isometric rate stack to inspect its cost layers</text>' +
+              stacksSvg +
+              '<rect x="110" y="284" width="11" height="9" rx="2" fill="#10B981"/><text x="126" y="292" font-size="11" fill="var(--text-muted)">Team Alpha (SP)</text>' +
+              '<rect x="255" y="284" width="11" height="9" rx="2" fill="#3B82F6"/><text x="271" y="292" font-size="11" fill="var(--text-muted)">Team Beta (On-Demand)</text>' +
+              '<rect x="435" y="284" width="11" height="9" rx="2" fill="#F59E0B"/><text x="451" y="292" font-size="11" fill="var(--text-muted)">Support &amp; Shared Overhead</text>' +
+            '</svg>' +
+          '</div>';
+
+        var inspectedTwo = Object.keys(ui.s1Inspected).length >= 2;
+        var obs1 = state.predictions.step1;
+        var obs1Opts = [
+          { id: 'a', text: 'Blended levels Alpha and Beta to $0.100/hr, while Fully Loaded adds amber overhead to reach $0.114/hr.' },
+          { id: 'b', text: 'Unblended adds amber overhead to reach $0.114/hr, while Blended keeps Alpha lower than Beta.' },
+          { id: 'c', text: 'Amortized removes Team Beta completely, while Fully Loaded lowers Team Alpha down to $0.050/hr.' },
+          { id: 'd', text: 'All four rate models keep Team Alpha and Team Beta equal at $0.100/hr with zero overhead.' }
+        ];
+        var obsHtml = '';
+        if (inspectedTwo) {
+          obsHtml = '<div class="action-panel" style="border-color:var(--accent);">' +
+            '<strong>Visual Observation Check (Answer before clicking Next)</strong>' +
+            '<p style="margin:0; font-size:13.5px; color:var(--text-muted);">Comparing the 4 isometric stacks on the canvas, what visual difference did you observe between <strong>Blended</strong> and <strong>Fully Loaded</strong>?</p>' +
+            '<div class="options-list" id="obs1Opts" style="margin-bottom:0;">' +
+              obs1Opts.map(function (o) {
+                var cls = 'option-btn';
+                if (obs1) {
+                  if (o.id === 'a') cls += ' correct';
+                  else if (obs1.choice === o.id) cls += ' wrong';
+                }
+                return '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div aria-live="polite">' +
+            (obs1 ? '<div class="feedback-box ' + (obs1.correct ? 'ok' : 'err') + '">' +
+              (obs1.correct
+                ? '<strong>Observed accurately!</strong> Blended flattens Alpha &amp; Beta to identical heights ($0.100/hr), whereas Fully Loaded preserves Alpha&rsquo;s discount advantage and adds the amber Support + Shared cap ($0.114/hr).'
+                : '<strong>Re-check the isometric stacks:</strong> Click <code>Blended</code> and <code>Fully Loaded</code> and compare Alpha/Beta heights and the amber overhead block.') +
+            '</div>' : '') +
+          '</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Task</span>' +
+          '<h2 class="step-h2">Unblended, Blended, Amortized &amp; Fully Loaded</h2>' +
+          taskBannerHtml(1, '1) Click at least 2 isometric rate stacks (including Blended &amp; Fully Loaded), then 2) Answer the visual observation check below.') +
+          '<p class="step-copy">' + cur.desc + '</p>' +
+          '<div class="action-panel"><div class="seg-group" id="rateBtns">' +
+            keys.map(function (k) {
+              return '<button type="button" class="seg-btn" data-rate="' + k + '" aria-pressed="' + (ui.s1SelectedRate === k) + '">' + models[k].name + (ui.s1Inspected[k] ? ' ✓' : '') + '</button>';
+            }).join('') +
+          '</div></div>' +
+          obsHtml;
+
+        function selectRate(r) {
+          ui.s1SelectedRate = r;
+          ui.s1Inspected[r] = true;
+          renderStep1();
+        }
+        document.getElementById('rateBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-rate]');
+          if (b) selectRate(b.dataset.rate);
+        });
+        document.querySelectorAll('[data-rate].iso-clickable').forEach(function (g) {
+          g.addEventListener('click', function () { selectRate(g.dataset.rate); });
+          g.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectRate(g.dataset.rate); }
+          });
+        });
+        var obsWrap = document.getElementById('obs1Opts');
+        if (obsWrap) {
+          obsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+            var c = btn.dataset.choice;
+            state.predictions.step1 = { choice: c, correct: c === 'a' };
+            if (c === 'a') markStepDone(1);
+            else saveState();
+            renderChrome();
+            renderStep1();
+          });
+        }
+      }
+
+      /* STEP 2: Interactive FOCUS Ledger Hunt */
+      function renderStep2() {
+        var picked = ui.s2Picked;
+        var hasR1 = picked.indexOf('r1') !== -1;
+        var hasR3 = picked.indexOf('r3') !== -1;
+        var exactWin = ui.s2Verified && picked.length === 2 && hasR1 && hasR3;
+
+        document.getElementById('stageTitle').innerHTML = ICONS.target + ' FOCUS Ledger &amp; Utilization Gauge';
+        document.getElementById('stageTag').textContent = exactWin ? '2 / 2 FOUND' : (picked.length + ' / 2 SELECTED');
+
+        var tableRows = JAN_ROWS.map(function (r) {
+          var isSel = picked.indexOf(r.id) !== -1;
+          var style = isSel ? 'background: var(--accent-soft); outline: 1px solid var(--accent);' : '';
+          return '<tr style="' + style + '">' +
+            '<td>' + r.resource + '</td>' +
+            '<td>' + r.cat + '</td>' +
+            '<td>' + r.status + '</td>' +
+            '<td>' + fmtUSD0.format(r.billed) + '</td>' +
+            '<td>' + fmtUSD0.format(r.effective) + '</td>' +
+          '</tr>';
+        }).join('');
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="stage-canvas" style="margin-bottom:12px;">' +
+            '<svg viewBox="0 0 680 185" role="img" aria-label="Isometric commitment utilization tower showing $1,000 Used and $200 Unused">' +
+              '<defs><pattern id="wasteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#E11D48"/><line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="3"/></pattern></defs>' +
+              '<text x="36" y="30" font-size="13" font-weight="700" fill="var(--text)">$1,200 Monthly Amortized Commitment Pool (83.3% Utilized)</text>' +
+              isoBox(150, 145, 42, 18, 72, '#6EE7B7', '#10B981', '#047857', '#0F172A') +
+              isoBox(150, 145 - 72, 42, 18, 22, '#FDA4AF', 'url(#wasteHatch)', '#BE123C', '#0F172A') +
+              '<text x="230" y="68" font-size="12.5" font-family="var(--font-mono)" fill="var(--waste)">Unused row (r3): $200.00 EffectiveCost (16.7% waste)</text>' +
+              '<text x="230" y="108" font-size="12.5" font-family="var(--font-mono)" fill="var(--savings)">Used row (r2): $1,000.00 EffectiveCost ($0 Billed)</text>' +
+              '<text x="230" y="144" font-size="12" fill="var(--text-muted)">Upfront purchase row (r1) carries $12k Billed / $0 Effective</text>' +
+            '</svg>' +
+          '</div>' +
+          '<div style="overflow-x:auto;">' +
+            '<table class="ledger-table"><thead><tr><th>Resource</th><th>Category</th><th>Status</th><th>BilledCost</th><th>EffectiveCost</th></tr></thead><tbody>' + tableRows + '</tbody></table>' +
+          '</div>';
+
+        var rowBtns = JAN_ROWS.map(function (r) {
+          var isSel = picked.indexOf(r.id) !== -1;
+          return '<button type="button" class="ledger-row-btn" data-rid="' + r.id + '" aria-pressed="' + isSel + '">' +
+            '<span>' + r.resource + ' (' + r.cat + ' / ' + r.status + ')</span>' +
+            '<span>Billed ' + fmtUSD0.format(r.billed) + ' &middot; Eff ' + fmtUSD0.format(r.effective) + '</span>' +
+          '</button>';
+        }).join('');
+
+        var fb = '';
+        if (ui.s2Verified) {
+          fb = exactWin
+            ? '<div class="feedback-box ok"><strong>Both critical rows caught!</strong> <code>compute-sp-1yr</code> (r1) holds the $12k upfront cash spike ($0 Effective), while <code>compute-sp-idle</code> (r3) exposes the $200 unused commitment waste.</div>'
+            : '<div class="feedback-box err"><strong>Check your 2-row selection:</strong> You selected ' + picked.length + ' row(s). Look for the <code>Purchase</code> row holding $12,000 <code>BilledCost</code> and the <code>Unused</code> row holding $200 <code>EffectiveCost</code>.</div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge">Guided Visual Verification</span>' +
+          '<h2 class="step-h2">Spot the Two High-Risk FOCUS Rows</h2>' +
+          taskBannerHtml(2, 'Click the exact <strong>TWO</strong> FOCUS ledger rows that (1) spike BilledCost by $12,000 on purchase day and (2) expose $200 of unused commitment waste, then click <strong>Verify selection</strong>.') +
+          '<div class="options-list" id="ledgerBtns">' + rowBtns + '</div>' +
+          '<button type="button" class="btn btn-primary" id="verifyRowsBtn" style="margin-bottom:14px;">Verify selection</button>' +
+          '<div aria-live="polite">' + fb + '</div>';
+
+        document.getElementById('ledgerBtns').addEventListener('click', function (e) {
+          var b = e.target.closest('button[data-rid]'); if (!b) return;
+          var id = b.dataset.rid;
+          var idx = ui.s2Picked.indexOf(id);
+          if (idx !== -1) ui.s2Picked.splice(idx, 1);
+          else ui.s2Picked.push(id);
+          ui.s2Verified = false;
+          renderStep2();
+        });
+
+        document.getElementById('verifyRowsBtn').addEventListener('click', function () {
+          ui.s2Verified = true;
+          if (ui.s2Picked.length === 2 && ui.s2Picked.indexOf('r1') !== -1 && ui.s2Picked.indexOf('r3') !== -1) {
+            markStepDone(2);
+          }
+          renderChrome();
+          renderStep2();
+        });
+      }
+
+      /* STEP 3: Hardening Challenge — Configure CFO-Ready Rate & Unit Economics Report */
+      function evalStep3() {
+        var alphaRate = ui.chBasis === 'blended' ? 0.100 : 0.080;
+        var betaRate = ui.chBasis === 'blended' ? 0.100 : 0.120;
+        var alphaOv = ui.chOverhead === 'allocate' ? 0.014 : ui.chOverhead === 'alpha-only' ? 0.028 : 0.000;
+        var betaOv = ui.chOverhead === 'allocate' ? 0.014 : 0.000;
+        var alphaTotal = alphaRate + alphaOv;
+        var betaTotal = betaRate + betaOv;
+        var orgRate = (alphaTotal + betaTotal) / 2;
+        var errors = [];
+
+        if (ui.chBasis === 'blended') errors.push('Rule 1 (Rate Basis): Blended rates ($0.100/$0.100) erase Team Alpha&rsquo;s Savings Plan discount and subsidize Team Beta.');
+        else if (ui.chBasis === 'unblended') errors.push('Rule 1 (Rate Basis): Raw Unblended billing preserves January cash spikes; use Amortized EffectiveCost.');
+
+        if (ui.chOverhead === 'exclude') errors.push('Rule 2 (Overhead): Excluding $28 Support + Shared overhead understates true unit cost ($0.100 vs. $0.114/hr).');
+        else if (ui.chOverhead === 'alpha-only') errors.push('Rule 2 (Overhead): Charging 100% of org overhead to Team Alpha distorts team unit economics.');
+
+        if (ui.chUnused === 'hide') errors.push('Rule 3 (Unused Commitments): Filtering out Status = "Unused" hides $200/mo of wasted commitment capacity.');
+        else if (ui.chUnused === 'tax') errors.push('Rule 3 (Unused Commitments): Unused commitments are wasted compute capacity, never Tax.');
+
+        var pass = ui.chBasis === 'amortized' && ui.chOverhead === 'allocate' && ui.chUnused === 'keep';
+        return { alphaTotal: alphaTotal, betaTotal: betaTotal, orgRate: orgRate, alphaOv: alphaOv, betaOv: betaOv, errors: errors, pass: pass };
+      }
+
+      function renderStep3() {
+        var res = evalStep3();
+        document.getElementById('stageTitle').innerHTML = ICONS.terminal + ' Fully Loaded Unit Economics Report';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'PASSED' : 'TARGET $0.114/HR';
+
+        var hA = Math.round(((res.alphaTotal - res.alphaOv) / 0.140) * 145);
+        var hAOv = Math.round((res.alphaOv / 0.140) * 145);
+        var hB = Math.round(((res.betaTotal - res.betaOv) / 0.140) * 145);
+        var hBOv = Math.round((res.betaOv / 0.140) * 145);
+
+        var svgCols =
+          isoBox(210, 210, 44, 19, hA, '#6EE7B7', '#10B981', '#047857', '#0F172A') +
+          (hAOv > 0 ? isoBox(210, 210 - hA, 44, 19, hAOv, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') : '') +
+          '<text x="210" y="' + Math.max(22, 210 - hA - hAOv - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--savings)">$' + res.alphaTotal.toFixed(3) + '/hr</text>' +
+          '<text x="210" y="240" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">Team Alpha (1,000h)</text>' +
+          isoBox(470, 210, 44, 19, hB, '#93C5FD', '#3B82F6', '#1D4ED8', '#0F172A') +
+          (hBOv > 0 ? isoBox(470, 210 - hB, 44, 19, hBOv, '#FCD34D', '#F59E0B', '#B45309', '#0F172A') : '') +
+          '<text x="470" y="' + Math.max(22, 210 - hB - hBOv - 28) + '" font-size="13" font-weight="700" font-family="var(--font-mono)" text-anchor="middle" fill="var(--accent)">$' + res.betaTotal.toFixed(3) + '/hr</text>' +
+          '<text x="470" y="240" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text)">Team Beta (1,000h)</text>';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="kpi-strip">' +
+            '<div class="kpi-box"><div class="kpi-label">Team Alpha Rate</div><div class="kpi-val num savings">$' + res.alphaTotal.toFixed(3) + '/hr</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Team Beta Rate</div><div class="kpi-val num accent">$' + res.betaTotal.toFixed(3) + '/hr</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Org Unit Rate</div><div class="kpi-val num ' + (Math.abs(res.orgRate - 0.114) < 0.001 ? 'savings' : 'warn') + '">$' + res.orgRate.toFixed(3) + '/hr</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">Unused Waste Shown</div><div class="kpi-val num ' + (ui.chUnused === 'keep' ? 'savings' : 'waste') + '">' + (ui.chUnused === 'keep' ? '$200' : 'Hidden') + '</div></div>' +
+          '</div>' +
+          '<div class="stage-canvas">' +
+            '<svg viewBox="0 0 680 262" role="img" aria-label="Isometric Team Alpha and Team Beta fully loaded cost stacks">' + svgCols + '</svg>' +
+          '</div>';
+
+        var cards = [
+          {
+            key: 'basis',
+            title: '1 of 3 &middot; Compute Rate Basis',
+            meta: 'Preserve Alpha&rsquo;s SP discount ($0.080/hr) without Jan cash spikes.',
+            current: ui.chBasis,
+            okId: 'amortized',
+            opts: [
+              { id: 'blended', label: 'Blended Flat ($0.100 / $0.100)' },
+              { id: 'unblended', label: 'Raw Unblended (Cash spikes)' },
+              { id: 'amortized', label: 'Amortized EffectiveCost ($0.080 / $0.120)' }
+            ]
+          },
+          {
+            key: 'overhead',
+            title: '2 of 3 &middot; Support &amp; Shared Platform Overhead (+$28)',
+            meta: 'Include true enterprise overhead across 2,000 compute hours (+$0.014/hr).',
+            current: ui.chOverhead,
+            okId: 'allocate',
+            opts: [
+              { id: 'exclude', label: 'Exclude Overhead ($0.100/hr org)' },
+              { id: 'alpha-only', label: 'Charge 100% to Team Alpha' },
+              { id: 'allocate', label: 'Allocate Proportionally (+$0.014/hr &rarr; $0.114/hr)' }
+            ]
+          },
+          {
+            key: 'unused',
+            title: '3 of 3 &middot; Unused Commitment Rows ($200/mo)',
+            meta: 'Ensure unused commitment capacity remains actionable in reports.',
+            current: ui.chUnused,
+            okId: 'keep',
+            opts: [
+              { id: 'hide', label: "Filter out Status = 'Unused'" },
+              { id: 'tax', label: 'Reclassify Unused as Tax' },
+              { id: 'keep', label: "Keep Status = 'Unused' Visible" }
+            ]
+          }
+        ];
+
+        var cardsHtml = cards.map(function (c) {
+          var isOk = c.current === c.okId;
+          var cardCls = 'fix-card';
+          var badgeHtml = '<span class="fix-badge">Pending check</span>';
+          if (ui.chRan) {
+            cardCls += isOk ? ' card-ok' : ' card-err';
+            badgeHtml = isOk
+              ? '<span class="fix-badge ok">Valid ✓</span>'
+              : '<span class="fix-badge err">Needs fix</span>';
+          }
+          var pills = c.opts.map(function (o) {
+            return '<button type="button" class="seg-btn" data-card="' + c.key + '" data-val="' + o.id + '" aria-pressed="' + (c.current === o.id) + '">' + o.label + '</button>';
+          }).join('');
+          return '<div class="' + cardCls + '">' +
+            '<div class="fix-card-head"><span class="fix-title">' + c.title + '</span>' + badgeHtml + '</div>' +
+            '<div class="fix-meta">' + c.meta + '</div>' +
+            '<div class="seg-group">' + pills + '</div>' +
+          '</div>';
+        }).join('');
+
+        var fb = '';
+        if (ui.chRan) {
+          fb = res.pass
+            ? '<div class="feedback-box ok"><strong>Challenge solved!</strong> Your report reflects true Fully Loaded Amortized unit economics (<code>$0.114/hr</code> org rate), rewards Team Alpha (<code>$0.094/hr</code> vs. Beta <code>$0.134/hr</code>), and keeps <code>$200</code> unused waste visible.</div>'
+            : '<div class="feedback-box err"><strong>Fix the remaining report rule(s):</strong><ul>' + res.errors.map(function (er) { return '<li>' + er + '</li>'; }).join('') + '</ul></div>';
+        }
+
+        document.getElementById('stepBody').innerHTML =
+          '<span class="beat-badge challenge">Hardening Challenge</span>' +
+          '<h2 class="step-h2">Configure a CFO-Ready Unit Cost Report</h2>' +
+          taskBannerHtml(3, 'Configure all 3 report rules below so the org unit rate hits <code>$0.114/hr</code>, Alpha keeps its SP discount, and <code>$200</code> unused waste stays visible, then click <strong>Validate report config</strong>.') +
+          cardsHtml +
+          '<button type="button" class="btn btn-primary" id="validateBtn" style="margin: 4px 0 14px;">Validate report config</button>' +
+          '<div aria-live="polite">' + fb + '</div>' +
+          '<div class="hints-wrap">' +
+            '<details class="hint-item" data-tier="1"><summary>Hint 1: Conceptual nudge</summary><p>Use Amortized EffectiveCost for accurate team rates, allocate shared support overhead proportionally, and never hide unused commitment waste.</p></details>' +
+            '<details class="hint-item" data-tier="2"><summary>Hint 2: Diagnostic clue</summary><p>Blended rates erase Alpha&rsquo;s discount; excluding overhead leaves org unit rate at $0.100/hr instead of $0.114/hr.</p></details>' +
+            '<details class="hint-item" data-tier="3"><summary>Hint 3: Exact walkthrough</summary><p>Choose <code>Amortized EffectiveCost</code>, <code>Allocate Proportionally (+$0.014/hr)</code>, and <code>Keep Status = \'Unused\' Visible</code>.</p></details>' +
+          '</div>';
+
+        document.querySelectorAll('button[data-card]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var k = b.dataset.card;
+            var v = b.dataset.val;
+            if (k === 'basis') ui.chBasis = v;
+            else if (k === 'overhead') ui.chOverhead = v;
+            else ui.chUnused = v;
+            ui.chRan = false;
+            renderStep3();
+          });
+        });
+
+        document.getElementById('validateBtn').addEventListener('click', function () {
+          ui.chRan = true;
+          var check = evalStep3();
+          if (check.pass) {
+            state.challengePassed = true;
+            state.completedAt = new Date().toISOString();
+            markStepDone(3);
+          }
+          renderChrome();
+          renderStep3();
+        });
+
+        document.querySelectorAll('.hints-wrap details').forEach(function (d) {
+          d.addEventListener('toggle', function () {
+            if (d.open) {
+              var t = Number(d.dataset.tier);
+              if (t > state.hintsUsed) { state.hintsUsed = t; saveState(); }
+            }
+          });
+        });
+      }
+
+      /* STEP 4: Transfer Check & Printable Takeaway Card */
+      function renderStep4() {
+        var pred = state.predictions.step4;
+        document.getElementById('stageTitle').innerHTML = ICONS.check + ' Lab 6B Takeaway Reference Card';
+        document.getElementById('stageTag').textContent = state.challengePassed ? 'CHALLENGE MASTERED' : 'SUMMARY CARD';
+
+        document.getElementById('stageContent').innerHTML =
+          '<div class="takeaway-card">' +
+            '<h3>Mental Model: Rate Accuracy &amp; True Unit Economics</h3>' +
+            '<ul>' +
+              '<li><strong>Unblended vs. Blended</strong>: Blended averages away team commitment savings and subsidizes On-Demand users.</li>' +
+              '<li><strong>Amortized rate</strong>: Spreads upfront commitments across usage hours without hiding team differences.</li>' +
+              '<li><strong>Fully Loaded Cost</strong>: Pairs amortized compute with allocated Enterprise Support, licensing, and shared platform overhead.</li>' +
+              '<li><strong>Unused commitments</strong>: Track <code>CommitmentDiscountStatus = "Unused"</code> to measure true Utilization %.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<button type="button" class="btn no-print" id="printCardBtn">' + ICONS.print + ' Print takeaway card</button>';
+        document.getElementById('printCardBtn').addEventListener('click', function () { window.print(); });
+
+        var opts = [
+          { id: 'a', text: 'Blended rates flatten team rates and erase Alpha&rsquo;s Savings Plan credit, while Fully Loaded Amortized preserves team discounts and includes overhead.' },
+          { id: 'b', text: 'Blended rates automatically include Enterprise Support overhead, while Fully Loaded Cost excludes shared platform expenses completely.' },
+          { id: 'c', text: 'Unblended rates spread upfront Savings Plan purchases evenly across twelve months without needing EffectiveCost columns.' },
+          { id: 'd', text: 'Filtering out Unused commitment rows increases Utilization % to 100% and eliminates all wasted commitment capacity.' }
+        ];
+
+        var html =
+          '<span class="beat-badge debrief">Transfer Check &amp; Debrief</span>' +
+          '<h2 class="step-h2">Blended Rate Distortion Check</h2>' +
+          taskBannerHtml(4, 'Select why FinOps replaces Blended rates with Fully Loaded Amortized rates and print your takeaway card.') +
+          '<p class="step-copy">Team Alpha bought Savings Plans to cut its rate to $0.08/hr, yet your legacy billing report uses Blended Rates ($0.10/hr). Why should Finance switch to Fully Loaded Amortized reporting?</p>' +
+          '<div class="options-list" id="transferOpts">';
+        opts.forEach(function (o) {
+          var cls = 'option-btn';
+          if (pred) {
+            if (o.id === 'a') cls += ' correct';
+            else if (pred.choice === o.id) cls += ' wrong';
+          }
+          html += '<button type="button" class="' + cls + '" data-choice="' + o.id + '">' + o.text + '</button>';
+        });
+        html += '</div><div aria-live="polite">';
+        if (pred) {
+          html += '<div class="feedback-box ' + (pred.correct ? 'ok' : 'err') + '">' +
+            (pred.correct
+              ? '<strong>Spot on.</strong> Fully Loaded Amortized reporting rewards optimizing teams while giving leadership the complete cost per business unit.'
+              : '<strong>Watch the subsidy effect.</strong> Blended rates penalize disciplined teams and hide true cost structure; use Fully Loaded Amortized reporting instead.') +
+            '</div>';
+        }
+        html += '</div>';
+        document.getElementById('stepBody').innerHTML = html;
+
+        document.getElementById('transferOpts').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-choice]'); if (!btn) return;
+          var c = btn.dataset.choice;
+          state.predictions.step4 = { choice: c, correct: c === 'a' };
+          if (c === 'a') markStepDone(4);
+          renderChrome();
+          renderStep4();
+        });
+      }
+
+      function render() {
+        renderChrome();
+        if (ui.step === 1) renderStep1();
+        else if (ui.step === 2) renderStep2();
+        else if (ui.step === 3) renderStep3();
+        else renderStep4();
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        if (ui.step > 1) goToStep(ui.step - 1);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (e.key === 'ArrowLeft' && ui.step > 1) goToStep(ui.step - 1);
+        else if (e.key === 'ArrowRight' && ui.step < maxUnlockedStep()) goToStep(ui.step + 1);
+      });
+
+      var resetArmed = false;
+      var resetTimer = null;
+      var resetBtn = document.getElementById('resetBtn');
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = 'Confirm reset'; resetBtn.classList.add('btn-danger');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+          }, 4000);
+          return;
+        }
+        window.clearTimeout(resetTimer);
+        resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.classList.remove('btn-danger');
+        safeDel('finops-lab:' + LESSON_ID);
+        state = loadState();
+        ui.s1SelectedRate = 'unblended'; ui.s1Inspected = { unblended: true };
+        ui.s2Picked = []; ui.s2Verified = false;
+        ui.chBasis = 'blended'; ui.chOverhead = 'exclude'; ui.chUnused = 'hide'; ui.chRan = false;
+        goToStep(1);
+      });
+
+      ui.step = getInitialStep();
+      if (state.visitedSteps.indexOf(ui.step) === -1) { state.visitedSteps.push(ui.step); saveState(); }
+      render();
+    })();
+  </script>
+</body>
+</html>
