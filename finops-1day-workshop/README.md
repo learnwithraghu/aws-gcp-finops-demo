@@ -36,3 +36,18 @@ Every lab is a **100% standalone, zero-CDN, single-page HTML file** with 2.5D is
 2. **Setup & Framing (`2 min`)**: Share your screen on Step 1 and state the single mental model before students begin.
 3. **Solo / Breakout Hands-On (`12–18 min`)**: Let students work through Steps 1–6 using the Visual Observation Checks and 3-tier opt-in hints while you run the Zoom chat poll from the Instructor Guide.
 4. **Live Debrief (`5–8 min`)**: Share your screen on Step 5 (Hardening Challenge), ask a student to explain *why* the trap failed, and walk through the Step 6 Transfer Check.
+
+---
+
+## Cross-Cloud FinOps Pipeline Diagrams (Draw.io Series)
+
+For the **Kickoff & FinOps Framing** and **Lifecycle Framing** live talks, use the 5-stage progressive Draw.io architecture series showing how cross-cloud consolidation scales from **Crawl** to **Run** (AWS + GCP + Kubernetes + SaaS/AI Scopes):
+
+- **All-in-One Presentation Deck (5 Tabs)**: [`diagrams/finops-cross-cloud-pipeline-series.drawio`](./diagrams/finops-cross-cloud-pipeline-series.drawio)
+- **Presenter Talk Tracks & Scale Matrix**: [`diagrams/README.md`](./diagrams/README.md)
+- **Individual Stage Files**:
+  - Stage 1: [`stage-01-single-cloud-native.drawio`](./diagrams/stage-01-single-cloud-native.drawio) *(Single-Cloud Native · Crawl)*
+  - Stage 2: [`stage-02-cross-cloud-focus-consolidation.drawio`](./diagrams/stage-02-cross-cloud-focus-consolidation.drawio) *(Cross-Cloud FOCUS · Crawl → Walk)*
+  - Stage 3: [`stage-03-allocation-amortization-unit-economics.drawio`](./diagrams/stage-03-allocation-amortization-unit-economics.drawio) *(Allocation, Amortization & Unit Econ · Walk)*
+  - Stage 4: [`stage-04-automated-governance-finops-as-code.drawio`](./diagrams/stage-04-automated-governance-finops-as-code.drawio) *(Automated Governance & FinOps-as-Code · Walk → Run)*
+  - Stage 5: [`stage-05-enterprise-global-scale.drawio`](./diagrams/stage-05-enterprise-global-scale.drawio) *(Enterprise Global Scale & FinOps Scopes · Run)*
